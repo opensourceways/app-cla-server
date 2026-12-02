@@ -519,7 +519,7 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 		fieldRep:     toRepDO(&cs.Rep),
 		fieldCorp:    toCorpDO(&cs.Corp),
 		fieldHasPDF:  cs.HasPDF,
-		fieldPDF:     "",
+		fieldPDF:     nil,
 		fieldAllInfo: cs.AllInfo,
 	}
 

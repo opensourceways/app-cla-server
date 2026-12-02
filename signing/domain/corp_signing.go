@@ -344,6 +344,6 @@ func (cs *CorpSigning) OverwriteApplication(
 	cs.Rep = newRep
 	cs.AllInfo = newInfo
 	cs.Link = newLink
-	cs.Date = time.Now().Format("2006-01-02")
+	cs.Date = time.Now().Format(time.DateOnly)
 	cs.HasPDF = false
 }

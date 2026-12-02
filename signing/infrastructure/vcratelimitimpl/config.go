@@ -5,7 +5,7 @@ import "time"
 // Config holds configuration for the verification-code IP rate limiter.
 type Config struct {
 	// Threshold is the maximum number of verification-code requests allowed
-	// per client IP within the Window. Default 10.
+	// per client IP within the Window. Default 100.
 	Threshold int64 `json:"threshold"`
 	// Window is the rate-limiting time window in seconds. Default 60.
 	Window int64 `json:"window"`

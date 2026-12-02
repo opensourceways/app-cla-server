@@ -234,7 +234,6 @@ func (impl *corpSigning) CountByLinkId(linkId string) (int64, error) {
 	return impl.dao.CountDocs(filter)
 }
 
-
 func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, adminAdded bool, searchQuery string) (repository.CorpSigningSummaryPage, error) {
 	filter := linkIdFilter(linkId)
 
@@ -514,14 +513,14 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 	}
 
 	updateDoc := bson.M{
-		fieldDate:     cs.Date,
-		fieldCLAId:    cs.Link.CLAId,
-		fieldLang:     cs.Link.Language.Language(),
-		fieldRep:      toRepDO(&cs.Rep),
-		fieldCorp:     toCorpDO(&cs.Corp),
-		fieldHasPDF:   cs.HasPDF,
-		fieldPDF:      "",
-		fieldAllInfo:  cs.AllInfo,
+		fieldDate:    cs.Date,
+		fieldCLAId:   cs.Link.CLAId,
+		fieldLang:    cs.Link.Language.Language(),
+		fieldRep:     toRepDO(&cs.Rep),
+		fieldCorp:    toCorpDO(&cs.Corp),
+		fieldHasPDF:  cs.HasPDF,
+		fieldPDF:     "",
+		fieldAllInfo: cs.AllInfo,
 	}
 
 	if err = impl.dao.UpdateDoc(filter, updateDoc, cs.Version); err != nil && impl.dao.IsDocNotExists(err) {

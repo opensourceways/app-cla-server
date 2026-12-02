@@ -1,0 +1,38 @@
+# GitGuardian configuration file
+# https://docs.gitguardian.com/internal-repositories-mgmt/policies/secrets-detection/_
+#
+# This file suppresses false positives where GitGuardian's Generic Password /
+# Generic Token detectors flag application error code string constants as secrets.
+# These are NOT real credentials — they are error code values used in API
+# responses (e.g., "wrong_id_or_pw", "same_password", "missing_token").
+#
+# Root cause: gofmt alignment changes in commit f889039 rearranged the entire
+# const block in controllers/error.go and models/error.go, causing existing
+# error code string values to appear as "added" lines in the commit diff.
+# GitGuardian scans each commit's diff and misidentifies these short,
+# low-entropy error code strings as secrets.
+
+# Error code definition files contain only string constants for API error
+# codes — skip scanning them to prevent false positives.
+paths-ignore:
+  - "controllers/error.go"
+  - "models/error.go"
+  - "signing/domain/error.go"
+
+# Also ignore specific error code string values that may appear in other
+# files (e.g., test files, adapter mappings, controller switch/case).
+matches-ignore:
+  - name: "error code constant - not a real password"
+    match: "wrong_id_or_pw"
+  - name: "error code constant - not a real password"
+    match: "same_password"
+  - name: "error code constant - not a real password"
+    match: "invalid_password"
+  - name: "error code constant - not a real key"
+    match: "missing_pw_retrieval_key"
+  - name: "error code constant - not a real token"
+    match: "missing_token"
+  - name: "error code constant - not a real token"
+    match: "no_refresh_token"
+  - name: "error code constant - not a real token"
+    match: "invalid_token"

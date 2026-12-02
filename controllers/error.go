@@ -15,7 +15,7 @@ const (
 	errUnsigned                 = string(models.ErrUnsigned)
 	errNoLink                   = string(models.ErrNoLink)
 	errNoEmployeeManager        = "no_employee_manager"
-	errWrongIDOrPassword        = "wrong_id_or_pw"
+	errWrongIDOrPassword        = string(models.ErrWrongIDOrPassword)
 	errCorpManagerExists        = string(models.ErrCorpManagerExists)
 	errNoRefreshToken           = "no_refresh_token"
 	errUnknownEmailPlatform     = "unknown_email_platform"

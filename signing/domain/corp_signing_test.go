@@ -261,9 +261,10 @@ func TestCorpSigningSetAutoApprove(t *testing.T) {
 
 func TestOverwriteApplication(t *testing.T) {
 	email := dp.CreateEmailAddr("rep@test.com")
+	oldDate := "2024-01-01"
 	cs := CorpSigning{
 		Id:   "cs1",
-		Date: "2024-01-01",
+		Date: oldDate,
 		Link: LinkInfo{
 			Id:      "link1",
 			CLAInfo: CLAInfo{CLAId: "cla-old", Language: dp.CreateLanguage("zh")},
@@ -290,32 +291,25 @@ func TestOverwriteApplication(t *testing.T) {
 
 	cs.OverwriteApplication(newCorpName, newRep, newInfo, newLink)
 
-	if cs.Corp.Name.CorpName() != "NewCorp" {
-		t.Errorf("Corp.Name: got %s, want NewCorp", cs.Corp.Name.CorpName())
+	tests := []struct {
+		name string
+		ok   bool
+	}{
+		{"Corp.Name overwritten", cs.Corp.Name.CorpName() == "NewCorp"},
+		{"Rep.Name overwritten", cs.Rep.Name.Name() == "NewRep"},
+		{"Rep.EmailAddr unchanged", cs.Rep.EmailAddr.EmailAddr() == "rep@test.com"},
+		{"AllInfo overwritten", cs.AllInfo["f1"] == "new" && cs.AllInfo["f2"] == "val2"},
+		{"Link.CLAId overwritten", cs.Link.CLAId == "cla-new"},
+		{"Link.Language overwritten", cs.Link.Language.Language() == "en"},
+		{"Date refreshed", cs.Date != oldDate},
+		{"HasPDF cleared", !cs.HasPDF},
+		{"Corp.PrimaryEmailDomain set", cs.Corp.PrimaryEmailDomain == "test.com"},
 	}
-	if cs.Rep.Name.Name() != "NewRep" {
-		t.Errorf("Rep.Name: got %s, want NewRep", cs.Rep.Name.Name())
-	}
-	if cs.Rep.EmailAddr.EmailAddr() != "rep@test.com" {
-		t.Errorf("Rep.EmailAddr: got %s, want rep@test.com", cs.Rep.EmailAddr.EmailAddr())
-	}
-	if cs.AllInfo["f1"] != "new" || cs.AllInfo["f2"] != "val2" {
-		t.Errorf("AllInfo not overwritten correctly: got %v", cs.AllInfo)
-	}
-	if cs.Link.CLAId != "cla-new" {
-		t.Errorf("Link.CLAId: got %s, want cla-new", cs.Link.CLAId)
-	}
-	if cs.Link.Language.Language() != "en" {
-		t.Errorf("Link.Language: got %s, want en", cs.Link.Language.Language())
-	}
-	if cs.Date == "2024-01-01" {
-		t.Error("Date should be refreshed, still old value")
-	}
-	if cs.HasPDF {
-		t.Error("HasPDF should be false after overwrite")
-	}
-	if cs.Corp.PrimaryEmailDomain != "test.com" {
-		t.Errorf("Corp.PrimaryEmailDomain: got %s, want test.com", cs.Corp.PrimaryEmailDomain)
+
+	for _, tt := range tests {
+		if !tt.ok {
+			t.Errorf("%s: check failed", tt.name)
+		}
 	}
 }
 

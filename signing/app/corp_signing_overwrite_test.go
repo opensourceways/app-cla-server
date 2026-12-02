@@ -11,6 +11,22 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/vcservice"
 )
 
+const testRepEmail = "rep@test.com"
+
+func assertSignNoError(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("Sign: unexpected error %v", err)
+	}
+}
+
+func assertErrorCode(t *testing.T, err error, code string) {
+	t.Helper()
+	if !domain.IsErrorOf(err, code) {
+		t.Errorf("expected error code %q, got %v", code, err)
+	}
+}
+
 type fakeCorpSigningRepoForOverwrite struct {
 	fakeCorpSigningRepo
 
@@ -74,7 +90,7 @@ func makeSignCmd() *CmdToSignCorpCLA {
 			CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")},
 		},
 		CorpName:         dp.CreateCorpName("TestCorp"),
-		Rep:              domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
+		Rep:              domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr(testRepEmail)},
 		AllSingingInfo:   domain.AllSingingInfo{"f1": "v1"},
 		VerificationCode: "123456",
 	}
@@ -91,9 +107,9 @@ func pendingCorpSigning() domain.CorpSigning {
 		},
 		Rep: domain.Representative{
 			Name:      dp.CreateName("OldRep"),
-			EmailAddr: dp.CreateEmailAddr("rep@test.com"),
+			EmailAddr: dp.CreateEmailAddr(testRepEmail),
 		},
-		Corp:    domain.NewCorporation(dp.CreateCorpName("OldCorp"), dp.CreateEmailAddr("rep@test.com")),
+		Corp:    domain.NewCorporation(dp.CreateCorpName("OldCorp"), dp.CreateEmailAddr(testRepEmail)),
 		AllInfo: domain.AllSingingInfo{"f1": "old"},
 	}
 }
@@ -104,7 +120,7 @@ func approvedCorpSigning() domain.CorpSigning {
 		Id: "admin1",
 		Representative: domain.Representative{
 			Name:      dp.CreateName("OldRep"),
-			EmailAddr: dp.CreateEmailAddr("rep@test.com"),
+			EmailAddr: dp.CreateEmailAddr(testRepEmail),
 		},
 	}
 	return cs
@@ -119,9 +135,7 @@ func TestSignNoHistoryCreatesNew(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd()); err != nil {
-		t.Fatalf("Sign: unexpected error %v", err)
-	}
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.addCalls != 1 {
 		t.Errorf("Add calls: got %d, want 1", repo.addCalls)
 	}
@@ -139,9 +153,7 @@ func TestSignPendingDirectlyOverwritesApplication(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd()); err != nil {
-		t.Fatalf("Sign: unexpected error %v", err)
-	}
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.updateAppCalls != 1 {
 		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
 	}
@@ -177,9 +189,7 @@ func TestSignAlreadyApprovedReturnsAlreadyApproved(t *testing.T) {
 	if err == nil {
 		t.Fatal("Sign: expected error for already approved")
 	}
-	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningAlreadyApproved) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCorpSigningAlreadyApproved, err)
-	}
+	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.addCalls != 0 {
 		t.Errorf("Add should not be called, got %d", repo.addCalls)
 	}
@@ -204,9 +214,7 @@ func TestSignPendingWithCorpNameConflictReturnsReSigning(t *testing.T) {
 	if err == nil {
 		t.Fatal("Sign: expected error for corp name conflict")
 	}
-	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningReSigning) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCorpSigningReSigning, err)
-	}
+	assertErrorCode(t, err, domain.ErrorCodeCorpSigningReSigning)
 	if repo.updateAppCalls != 0 {
 		t.Errorf("UpdateApplication should not be called on conflict, got %d", repo.updateAppCalls)
 	}
@@ -259,9 +267,7 @@ func TestSignNoHistoryAddDuplicateReturnsReSigning(t *testing.T) {
 	if err == nil {
 		t.Fatal("Sign: expected error for duplicate Add")
 	}
-	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningReSigning) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCorpSigningReSigning, err)
-	}
+	assertErrorCode(t, err, domain.ErrorCodeCorpSigningReSigning)
 }
 
 func TestSignVerificationCodeErrorPropagates(t *testing.T) {
@@ -294,9 +300,7 @@ func TestSignPendingNoConflictChecksNameThenUpdates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd()); err != nil {
-		t.Fatalf("Sign: unexpected error %v", err)
-	}
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if nameCheckArgs.linkId != "link1" {
 		t.Errorf("name check linkId: got %s, want link1", nameCheckArgs.linkId)
 	}

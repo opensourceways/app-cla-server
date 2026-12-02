@@ -51,7 +51,6 @@ const (
 )
 
 const (
-	errCorpSigningPendingExists   = string(models.ErrCorpSigningPendingExists)
 	errCorpSigningAlreadyApproved = string(models.ErrCorpSigningAlreadyApproved)
 )
 

@@ -67,7 +67,7 @@ func newCorpSigningServiceForSignTest(
 	}
 }
 
-func makeSignCmd(overwrite bool) *CmdToSignCorpCLA {
+func makeSignCmd() *CmdToSignCorpCLA {
 	return &CmdToSignCorpCLA{
 		Link: domain.LinkInfo{
 			Id:      "link1",
@@ -77,7 +77,6 @@ func makeSignCmd(overwrite bool) *CmdToSignCorpCLA {
 		Rep:              domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
 		AllSingingInfo:   domain.AllSingingInfo{"f1": "v1"},
 		VerificationCode: "123456",
-		Overwrite:        overwrite,
 	}
 }
 
@@ -120,7 +119,7 @@ func TestSignNoHistoryCreatesNew(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd(false)); err != nil {
+	if err := s.Sign(makeSignCmd()); err != nil {
 		t.Fatalf("Sign: unexpected error %v", err)
 	}
 	if repo.addCalls != 1 {
@@ -131,7 +130,7 @@ func TestSignNoHistoryCreatesNew(t *testing.T) {
 	}
 }
 
-func TestSignPendingNoOverwriteReturnsPendingExists(t *testing.T) {
+func TestSignPendingDirectlyOverwritesApplication(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},
 		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -140,31 +139,7 @@ func TestSignPendingNoOverwriteReturnsPendingExists(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd(false))
-	if err == nil {
-		t.Fatal("Sign: expected error for pending without overwrite")
-	}
-	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningPendingExists) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCorpSigningPendingExists, err)
-	}
-	if repo.addCalls != 0 {
-		t.Errorf("Add should not be called, got %d", repo.addCalls)
-	}
-	if repo.updateAppCalls != 0 {
-		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
-	}
-}
-
-func TestSignPendingWithOverwriteUpdatesApplication(t *testing.T) {
-	repo := &fakeCorpSigningRepoForOverwrite{
-		fakeCorpSigningRepo: fakeCorpSigningRepo{},
-		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
-			return pendingCorpSigning(), true, nil
-		},
-	}
-	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
-
-	if err := s.Sign(makeSignCmd(true)); err != nil {
+	if err := s.Sign(makeSignCmd()); err != nil {
 		t.Fatalf("Sign: unexpected error %v", err)
 	}
 	if repo.updateAppCalls != 1 {
@@ -198,7 +173,7 @@ func TestSignAlreadyApprovedReturnsAlreadyApproved(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd(true))
+	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for already approved")
 	}
@@ -213,7 +188,7 @@ func TestSignAlreadyApprovedReturnsAlreadyApproved(t *testing.T) {
 	}
 }
 
-func TestSignOverwriteWithCorpNameConflictReturnsReSigning(t *testing.T) {
+func TestSignPendingWithCorpNameConflictReturnsReSigning(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},
 		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -225,7 +200,7 @@ func TestSignOverwriteWithCorpNameConflictReturnsReSigning(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd(true))
+	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for corp name conflict")
 	}
@@ -246,12 +221,12 @@ func TestSignFindByEmailErrorPropagates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd(false)); err == nil {
+	if err := s.Sign(makeSignCmd()); err == nil {
 		t.Error("Sign should propagate FindByEmail error")
 	}
 }
 
-func TestSignOverwriteUpdateApplicationErrorPropagates(t *testing.T) {
+func TestSignUpdateApplicationErrorPropagates(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},
 		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -263,7 +238,7 @@ func TestSignOverwriteUpdateApplicationErrorPropagates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd(true)); err == nil {
+	if err := s.Sign(makeSignCmd()); err == nil {
 		t.Error("Sign should propagate UpdateApplication error")
 	}
 }
@@ -280,7 +255,7 @@ func TestSignNoHistoryAddDuplicateReturnsReSigning(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd(false))
+	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for duplicate Add")
 	}
@@ -295,12 +270,12 @@ func TestSignVerificationCodeErrorPropagates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{verifyErr: errors.New("bad code")})
 
-	if err := s.Sign(makeSignCmd(false)); err == nil {
+	if err := s.Sign(makeSignCmd()); err == nil {
 		t.Error("Sign should propagate verification code error")
 	}
 }
 
-func TestSignOverwriteNoConflictChecksNameThenUpdates(t *testing.T) {
+func TestSignPendingNoConflictChecksNameThenUpdates(t *testing.T) {
 	var nameCheckArgs struct {
 		linkId, corpName, corpDomain, excludeId string
 	}
@@ -319,7 +294,7 @@ func TestSignOverwriteNoConflictChecksNameThenUpdates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmd(true)); err != nil {
+	if err := s.Sign(makeSignCmd()); err != nil {
 		t.Fatalf("Sign: unexpected error %v", err)
 	}
 	if nameCheckArgs.linkId != "link1" {

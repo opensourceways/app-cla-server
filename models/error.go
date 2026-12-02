@@ -63,7 +63,6 @@ const (
 )
 
 const (
-	ErrCorpSigningPendingExists   ModelErrCode = "corp_signing_pending_exists"
 	ErrCorpSigningAlreadyApproved ModelErrCode = "corp_signing_already_approved"
 )
 

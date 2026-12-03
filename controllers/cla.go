@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/beego/beego/v2/core/logs"
+	"github.com/opensourceways/obs-sdk/go/log"
 
 	"github.com/opensourceways/app-cla-server/models"
 )
@@ -154,7 +154,7 @@ func (ctl *CLAController) TemplatePDF() {
 	ctl.downloadFile(file)
 
 	if e := os.Remove(file); e != nil {
-		logs.Error("remove template pdf failed, err: %s", e.Error())
+		log.Error("remove template pdf failed", "err", e.Error())
 	}
 }
 

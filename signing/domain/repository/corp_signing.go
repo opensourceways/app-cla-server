@@ -31,7 +31,6 @@ type CorpSigningSummaryPage struct {
 
 type CorpSummary struct {
 	CorpName      dp.CorpName
-	HasManager    bool
 	CorpSigningId string
 }
 
@@ -47,6 +46,10 @@ type CorpSigning interface {
 	FindPage(linkId string, intPage, intPageSize int, adminAdded bool, searchQuery string) (CorpSigningSummaryPage, error)
 	FindAllWithPagination(linkId string, offset, limit int) ([]CorpSigningSummary, error)
 	CountByLinkId(linkId string) (int64, error)
+
+	FindByEmail(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error)
+	UpdateApplication(cs *domain.CorpSigning) error
+	FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error)
 
 	AddEmployee(*domain.CorpSigning, *domain.EmployeeSigning) error
 	SaveEmployee(*domain.CorpSigning, *domain.EmployeeSigning) error
@@ -69,6 +72,7 @@ type CorpSigning interface {
 	HasSignedLink(linkId string) (bool, error)
 	HasSignedCLA(*domain.CLAIndex, dp.CLAType) (bool, error)
 	UpdateClaId(cs *domain.CorpSigning) error
+	UpdateAutoApprove(cs *domain.CorpSigning) error
 	FindPendingAgreements(linkId string) ([]CorpSigningSummary, error)
 	SetPendingCLAForLink(linkId, newClaId string) error
 }

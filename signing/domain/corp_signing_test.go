@@ -6,6 +6,14 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+const (
+	testEmailDomain    = "test.com"
+	testRepEmailAddr   = "rep@test.com"
+	testUserEmailAddr  = "user@test.com"
+	testAdminEmailAddr = "admin@test.com"
+	testErrorCodeStr   = "test_error_code"
+)
+
 func TestCorpSigningHasSignedCLA(t *testing.T) {
 	cs := &CorpSigning{Link: LinkInfo{CLAInfo: CLAInfo{CLAId: "10"}}}
 
@@ -95,10 +103,13 @@ func TestCorpSigningSetAdmin(t *testing.T) {
 	if cs.Admin.Representative.Name.Name() != "John" {
 		t.Errorf("Admin.Name: got %s, want John", cs.Admin.Name.Name())
 	}
+	if cs.Admin.Date == "" {
+		t.Error("Admin.Date should be set after SetAdmin")
+	}
 }
 
 func TestCorpSigningIsAdmin(t *testing.T) {
-	email := dp.CreateEmailAddr("admin@test.com")
+	email := dp.CreateEmailAddr(testAdminEmailAddr)
 	cs := &CorpSigning{Admin: Manager{Id: "1", Representative: Representative{EmailAddr: email}}}
 
 	if !cs.IsAdmin(email) {
@@ -112,7 +123,7 @@ func TestCorpSigningIsAdmin(t *testing.T) {
 }
 
 func TestCorpSigningGetRole(t *testing.T) {
-	adminEmail := dp.CreateEmailAddr("admin@test.com")
+	adminEmail := dp.CreateEmailAddr(testAdminEmailAddr)
 	managerEmail := dp.CreateEmailAddr("mgr@test.com")
 
 	cs := &CorpSigning{
@@ -149,12 +160,12 @@ func TestCorpSigningCorpName(t *testing.T) {
 
 func TestCorpSigningAddEmployee(t *testing.T) {
 	cs := &CorpSigning{
-		Corp:     Corporation{AllEmailDomains: []string{"test.com"}},
+		Corp:     Corporation{AllEmailDomains: []string{testEmailDomain}},
 		Managers: []Manager{{Id: "m1"}},
 	}
 
 	es := &EmployeeSigning{
-		Rep: Representative{EmailAddr: dp.CreateEmailAddr("user@test.com")},
+		Rep: Representative{EmailAddr: dp.CreateEmailAddr(testUserEmailAddr)},
 	}
 
 	if err := cs.AddEmployee(es); err != nil {
@@ -171,16 +182,19 @@ func TestCorpSigningAddEmployee(t *testing.T) {
 
 func TestCorpSigningAddEmployeeNoManager(t *testing.T) {
 	cs := &CorpSigning{
-		Corp:     Corporation{AllEmailDomains: []string{"test.com"}},
+		Corp:     Corporation{AllEmailDomains: []string{testEmailDomain}},
 		Managers: []Manager{},
 	}
 
 	es := &EmployeeSigning{
-		Rep: Representative{EmailAddr: dp.CreateEmailAddr("user@test.com")},
+		Rep: Representative{EmailAddr: dp.CreateEmailAddr(testUserEmailAddr)},
 	}
 
-	if err := cs.AddEmployee(es); err == nil {
-		t.Error("AddEmployee with no manager should fail")
+	if err := cs.AddEmployee(es); err != nil {
+		t.Fatalf("AddEmployee without managers should succeed: %v", err)
+	}
+	if len(cs.Employees) != 1 {
+		t.Errorf("Employees length: got %d, want 1", len(cs.Employees))
 	}
 }
 
@@ -210,16 +224,16 @@ func TestIsErrorOf(t *testing.T) {
 }
 
 func TestDomainErrorError(t *testing.T) {
-	err := domainError("test_error_code")
+	err := domainError(testErrorCodeStr)
 	if err.Error() != "test error code" {
 		t.Errorf("domainError.Error(): got %s, want 'test error code'", err.Error())
 	}
 }
 
 func TestDomainErrorErrorCode(t *testing.T) {
-	err := domainError("test_error_code")
-	if err.ErrorCode() != "test_error_code" {
-		t.Errorf("domainError.ErrorCode(): got %s, want 'test_error_code'", err.ErrorCode())
+	err := domainError(testErrorCodeStr)
+	if err.ErrorCode() != testErrorCodeStr {
+		t.Errorf("domainError.ErrorCode(): got %s, want %q", err.ErrorCode(), testErrorCodeStr)
 	}
 }
 
@@ -229,5 +243,102 @@ func TestNotFoundDomainError(t *testing.T) {
 
 	if !IsErrorOf(err, ErrorCodeCorpPDFNotFound) {
 		t.Error("notFoundError should still match error code via IsErrorOf")
+	}
+}
+
+func TestCorpSigningSetAutoApprove(t *testing.T) {
+	cs := &CorpSigning{}
+
+	cs.SetAutoApprove(true)
+	if !cs.AutoApproveEmployees {
+		t.Error("AutoApproveEmployees should be true after SetAutoApprove(true)")
+	}
+
+	cs.SetAutoApprove(false)
+	if cs.AutoApproveEmployees {
+		t.Error("AutoApproveEmployees should be false after SetAutoApprove(false)")
+	}
+
+	// idempotent: setting the same value multiple times is fine
+	cs.SetAutoApprove(true)
+	cs.SetAutoApprove(true)
+	if !cs.AutoApproveEmployees {
+		t.Error("AutoApproveEmployees should be true after calling SetAutoApprove(true) twice")
+	}
+}
+
+func TestOverwriteApplication(t *testing.T) {
+	email := dp.CreateEmailAddr(testRepEmailAddr)
+	oldDate := "2024-01-01"
+	cs := CorpSigning{
+		Id:   "cs1",
+		Date: oldDate,
+		Link: LinkInfo{
+			Id:      "link1",
+			CLAInfo: CLAInfo{CLAId: "cla-old", Language: dp.CreateLanguage("zh")},
+		},
+		Rep: Representative{
+			Name:      dp.CreateName("OldRep"),
+			EmailAddr: email,
+		},
+		Corp:    NewCorporation(dp.CreateCorpName("OldCorp"), email),
+		AllInfo: AllSingingInfo{"f1": "old"},
+		HasPDF:  true,
+	}
+
+	newCorpName := dp.CreateCorpName("NewCorp")
+	newRep := Representative{
+		Name:      dp.CreateName("NewRep"),
+		EmailAddr: email,
+	}
+	newInfo := AllSingingInfo{"f1": "new", "f2": "val2"}
+	newLink := LinkInfo{
+		Id:      "link1",
+		CLAInfo: CLAInfo{CLAId: "cla-new", Language: dp.CreateLanguage("en")},
+	}
+
+	cs.OverwriteApplication(newCorpName, newRep, newInfo, newLink)
+
+	tests := []struct {
+		name string
+		ok   bool
+	}{
+		{"Corp.Name overwritten", cs.Corp.Name.CorpName() == "NewCorp"},
+		{"Rep.Name overwritten", cs.Rep.Name.Name() == "NewRep"},
+		{"Rep.EmailAddr unchanged", cs.Rep.EmailAddr.EmailAddr() == testRepEmailAddr},
+		{"AllInfo overwritten", cs.AllInfo["f1"] == "new" && cs.AllInfo["f2"] == "val2"},
+		{"Link.CLAId overwritten", cs.Link.CLAId == "cla-new"},
+		{"Link.Language overwritten", cs.Link.Language.Language() == "en"},
+		{"Date refreshed", cs.Date != oldDate},
+		{"HasPDF cleared", !cs.HasPDF},
+		{"Corp.PrimaryEmailDomain set", cs.Corp.PrimaryEmailDomain == testEmailDomain},
+	}
+
+	for _, tt := range tests {
+		if !tt.ok {
+			t.Errorf("%s: check failed", tt.name)
+		}
+	}
+}
+
+func TestOverwriteApplicationPreservesAdminAndId(t *testing.T) {
+	email := dp.CreateEmailAddr(testRepEmailAddr)
+	cs := CorpSigning{
+		Id:   "cs1",
+		Date: "2024-01-01",
+		Link: LinkInfo{Id: "link1"},
+		Rep:  Representative{Name: dp.CreateName("OldRep"), EmailAddr: email},
+		Corp: NewCorporation(dp.CreateCorpName("OldCorp"), email),
+	}
+
+	cs.OverwriteApplication(
+		dp.CreateCorpName("NewCorp"),
+		Representative{Name: dp.CreateName("NewRep"), EmailAddr: email},
+		AllSingingInfo{"f": "v"},
+		LinkInfo{Id: "link1", CLAInfo: CLAInfo{CLAId: "cla1"}},
+	)
+
+	if cs.Id != "cs1" {
+		t.Errorf("Id should be preserved: got %s, want cs1", cs.Id)
 	}
 }

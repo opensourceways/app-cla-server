@@ -45,6 +45,7 @@ type CorpSigningDTO struct {
 	RepEmail       string `json:"rep_email"`
 	HasAdminAdded  bool   `json:"has_admin_added"`
 	HasPDFUploaded bool   `json:"has_pdf_uploaded"`
+	AdminAddedDate string `json:"admin_added_date"`
 }
 
 type CorpSigningInfoDTO struct {
@@ -65,11 +66,11 @@ type CorpSummaryDTO struct {
 }
 
 type CorpSigningPendingDTO struct {
-	Id              string
-	CorpName        string
-	AdminEmail      string
-	SignedCLAId     string
-	PendingCLAId    string
-	NotifyCount     int
-	LastNotifyTime  int64
+	Id             string
+	CorpName       string
+	AdminEmail     string
+	SignedCLAId    string
+	PendingCLAId   string
+	NotifyCount    int
+	LastNotifyTime int64
 }

@@ -62,6 +62,12 @@ const (
 	ErrGenTemplatePDFFailed    ModelErrCode = "gen_template_pdf_failed"
 	ErrGenDiffFailed           ModelErrCode = "gen_diff_failed"
 	ErrNotAllowedCLAPDFSource  ModelErrCode = "not_allowed_cla_pdf_source"
+	ErrAutoApprovalUnchanged   ModelErrCode = "auto_approval_unchanged"
+	ErrAutoApprovalNoManager   ModelErrCode = "auto_approval_no_manager"
+)
+
+const (
+	ErrCorpSigningAlreadyApproved ModelErrCode = "corp_signing_already_approved"
 )
 
 type IModelError interface {

@@ -15,7 +15,7 @@ const (
 	errUnsigned                 = string(models.ErrUnsigned)
 	errNoLink                   = string(models.ErrNoLink)
 	errNoEmployeeManager        = "no_employee_manager"
-	errWrongIDOrPassword        = "wrong_id_or_pw"
+	errWrongIDOrPassword        = string(models.ErrWrongIDOrPassword)
 	errCorpManagerExists        = string(models.ErrCorpManagerExists)
 	errNoRefreshToken           = "no_refresh_token"
 	errUnknownEmailPlatform     = "unknown_email_platform"
@@ -48,6 +48,10 @@ const (
 	errWrongFileType            = "wrong_file_type"
 	errNoInWhiteList            = "not_in_white_list"
 	errInvalidFileName          = "invalid_file_name"
+)
+
+const (
+	errCorpSigningAlreadyApproved = string(models.ErrCorpSigningAlreadyApproved)
 )
 
 func parseModelError(err models.IModelError) *failedApiResult {

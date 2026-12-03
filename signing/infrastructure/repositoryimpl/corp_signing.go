@@ -1,7 +1,10 @@
 package repositoryimpl
 
 import (
+	"regexp"
+
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
@@ -18,6 +21,9 @@ func CorpSigningIndexes() []mongo.IndexModel {
 		{Keys: bson.D{{Key: fieldLinkId, Value: 1}}},
 		// Compound index for the adminAdded filter (link_id + admin.id).
 		{Keys: bson.D{{Key: fieldLinkId, Value: 1}, {Key: "admin.id", Value: 1}}},
+		// Compound index to support FindPage's $match(link_id) + $sort(date: -1),
+		// so the sort can be served by the index instead of an in-memory sort.
+		{Keys: bson.D{{Key: fieldLinkId, Value: 1}, {Key: fieldDate, Value: -1}}},
 	}
 }
 
@@ -130,10 +136,11 @@ func (impl *corpSigning) Find(index string) (cs domain.CorpSigning, err error) {
 func (impl *corpSigning) FindCorpSummary(linkId, domain string) ([]repository.CorpSummary, error) {
 	filter := linkIdFilter(linkId)
 	filter[childField(fieldCorp, fieldDomains)] = bson.M{mongodbCmdIn: bson.A{domain}}
+	filter[childField(fieldAdmin, fieldEmail)] = bson.M{mongodbCmdNe: ""}
 
 	var dos []corpSigningDO
 
-	if err := impl.dao.GetDocs(filter, bson.M{fieldCorp: 1, fieldManagers: 1}, &dos); err != nil {
+	if err := impl.dao.GetDocs(filter, bson.M{fieldCorp: 1, fieldAdmin: 1}, &dos); err != nil {
 		return nil, err
 	}
 
@@ -144,7 +151,6 @@ func (impl *corpSigning) FindCorpSummary(linkId, domain string) ([]repository.Co
 
 		v[i] = repository.CorpSummary{
 			CorpName:      corp.Name,
-			HasManager:    len(item.Managers) > 0,
 			CorpSigningId: item.index(),
 		}
 	}
@@ -228,29 +234,37 @@ func (impl *corpSigning) CountByLinkId(linkId string) (int64, error) {
 	return impl.dao.CountDocs(filter)
 }
 
-// 邮箱验证辅助函数
-func isEmail(query string) bool {
-	// 使用现有的邮箱验证逻辑
-	_, err := dp.NewEmailAddr(query)
-	return err == nil
-}
-
 func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, adminAdded bool, searchQuery string) (repository.CorpSigningSummaryPage, error) {
 	filter := linkIdFilter(linkId)
+
+	var searchCond bson.M
 	if searchQuery != "" {
-		if isEmail(searchQuery) {
-			filter[childField(fieldRep, fieldEmail)] = searchQuery
-		} else {
-			filter[childField(fieldCorp, fieldName)] = searchQuery
-		}
+		regex := primitive.Regex{Pattern: regexp.QuoteMeta(searchQuery), Options: "i"}
+		searchCond = bson.M{"$or": []bson.M{
+			{childField(fieldRep, fieldEmail): regex},
+			{childField(fieldCorp, fieldName): regex},
+		}}
 	}
 
+	var adminCond bson.M
 	if adminAdded {
-		filter["admin.id"] = bson.M{"$ne": ""}
+		adminCond = bson.M{"admin.id": bson.M{"$ne": ""}}
 	} else {
-		filter["$or"] = []bson.M{
+		adminCond = bson.M{"$or": []bson.M{
 			{"admin.id": ""},
 			{"admin": bson.M{"$exists": false}},
+		}}
+	}
+
+	if searchCond != nil && adminCond != nil {
+		filter["$and"] = []bson.M{searchCond, adminCond}
+	} else if searchCond != nil {
+		for k, v := range searchCond {
+			filter[k] = v
+		}
+	} else if adminCond != nil {
+		for k, v := range adminCond {
+			filter[k] = v
 		}
 	}
 
@@ -268,11 +282,9 @@ func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, admin
 		fieldClaNotifyTime:  1,
 	}
 
-	// Single aggregation round-trip: $facet returns both total count and the
-	// requested page in one network call, replacing the previous two serial
-	// queries (CountDocuments + Find).
 	pipeline := bson.A{
 		bson.M{"$match": filter},
+		bson.M{"$sort": bson.D{{Key: fieldDate, Value: -1}}},
 		bson.M{"$facet": bson.M{
 			"total": bson.A{
 				bson.M{"$count": "n"},
@@ -384,6 +396,17 @@ func (impl *corpSigning) UpdateCLANotify(summary *repository.CorpSigningSummary)
 	})
 }
 
+func (impl *corpSigning) UpdateAutoApprove(cs *domain.CorpSigning) error {
+	filter, err := impl.toCorpSigningIndex(cs.Id)
+	if err != nil {
+		return err
+	}
+
+	return impl.dao.UpdateDocsWithoutVersion(filter, bson.M{
+		fieldAutoApprove: cs.AutoApproveEmployees,
+	})
+}
+
 func (impl *corpSigning) Update(cs *domain.CorpSigning) error {
 	filter, err := impl.toCorpSigningIndex(cs.Id)
 	if err != nil {
@@ -435,4 +458,74 @@ func (impl *corpSigning) FindPendingAgreements(linkId string) ([]repository.Corp
 	}
 
 	return r, nil
+}
+
+func (impl *corpSigning) FindByEmail(linkId string, email dp.EmailAddr) (cs domain.CorpSigning, found bool, err error) {
+	filter := linkIdFilter(linkId)
+	filter[childField(fieldRep, fieldEmail)] = email.EmailAddr()
+
+	project := bson.M{
+		fieldPDF:     0,
+		fieldDeleted: 0,
+	}
+
+	var do corpSigningDO
+
+	if err = impl.dao.GetDoc(filter, project, &do); err != nil {
+		if impl.dao.IsDocNotExists(err) {
+			return domain.CorpSigning{}, false, nil
+		}
+		return domain.CorpSigning{}, false, err
+	}
+
+	return do.toCorpSigning(), true, nil
+}
+
+func (impl *corpSigning) FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error) {
+	filter := linkIdFilter(linkId)
+	filter[childField(fieldCorp, fieldName)] = corpName
+	filter[childField(fieldCorp, fieldDomain)] = corpDomain
+
+	if excludeId != "" {
+		excludeFilter, err := impl.dao.DocIdFilter(excludeId)
+		if err != nil {
+			return false, err
+		}
+		filter["_id"] = bson.M{mongodbCmdNe: excludeFilter["_id"]}
+	}
+
+	var do corpSigningDO
+
+	if err := impl.dao.GetDoc(filter, bson.M{fieldLinkId: 1}, &do); err != nil {
+		if impl.dao.IsDocNotExists(err) {
+			return false, nil
+		}
+		return false, err
+	}
+
+	return true, nil
+}
+
+func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
+	filter, err := impl.toCorpSigningIndex(cs.Id)
+	if err != nil {
+		return err
+	}
+
+	updateDoc := bson.M{
+		fieldDate:    cs.Date,
+		fieldCLAId:   cs.Link.CLAId,
+		fieldLang:    cs.Link.Language.Language(),
+		fieldRep:     toRepDO(&cs.Rep),
+		fieldCorp:    toCorpDO(&cs.Corp),
+		fieldHasPDF:  cs.HasPDF,
+		fieldPDF:     nil,
+		fieldAllInfo: cs.AllInfo,
+	}
+
+	if err = impl.dao.UpdateDoc(filter, updateDoc, cs.Version); err != nil && impl.dao.IsDocNotExists(err) {
+		err = commonRepo.NewErrorConcurrentUpdating(err)
+	}
+
+	return err
 }

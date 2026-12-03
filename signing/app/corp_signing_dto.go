@@ -46,6 +46,7 @@ type CorpSigningDTO struct {
 	HasAdminAdded  bool   `json:"has_admin_added"`
 	HasPDFUploaded bool   `json:"has_pdf_uploaded"`
 	AdminAddedDate string `json:"admin_added_date"`
+	ApprovalStatus string `json:"approval_status"`
 }
 
 type CorpSigningInfoDTO struct {

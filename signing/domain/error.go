@@ -24,6 +24,8 @@ const (
 	ErrorCodeCorpSigningAutoApprovalUnchanged = "corp_signing_auto_approval_unchanged"
 	ErrorCodeCorpSigningAutoApprovalNoManager = "corp_signing_auto_approval_no_manager"
 	ErrorCodeCorpSigningAlreadyApproved       = "corp_signing_already_approved"
+	ErrorCodeCorpSigningApprovalUnchanged     = "corp_signing_approval_unchanged"
+	ErrorCodeCorpSigningInvalidApprovalStatus = "corp_signing_invalid_approval_status"
 
 	ErrorCodeCorpEmailDomainExists   = "corp_email_domain_exists"
 	ErrorCodeCorpEmailDomainNotMatch = "corp_email_domain_not_match"

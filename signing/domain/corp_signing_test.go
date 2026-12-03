@@ -341,4 +341,74 @@ func TestOverwriteApplicationPreservesAdminAndId(t *testing.T) {
 	if cs.Id != "cs1" {
 		t.Errorf("Id should be preserved: got %s, want cs1", cs.Id)
 	}
+	if cs.ApprovalStatus != ApprovalStatusPending {
+		t.Errorf("ApprovalStatus should be reset to pending: got %q, want %q", cs.ApprovalStatus, ApprovalStatusPending)
+	}
+}
+
+func TestResolveApprovalStatus(t *testing.T) {
+	tests := []struct {
+		name       string
+		status     string
+		adminId    string
+		wantStatus string
+	}{
+		{"explicit approved", ApprovalStatusApproved, "", ApprovalStatusApproved},
+		{"explicit rejected", ApprovalStatusRejected, "", ApprovalStatusRejected},
+		{"explicit pending", ApprovalStatusPending, "", ApprovalStatusPending},
+		{"empty with admin → approved", "", "admin1", ApprovalStatusApproved},
+		{"empty without admin → pending", "", "", ApprovalStatusPending},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{
+				ApprovalStatus: tt.status,
+				Admin:          Manager{Id: tt.adminId},
+			}
+			got := cs.ResolveApprovalStatus()
+			if got != tt.wantStatus {
+				t.Errorf("ResolveApprovalStatus: got %q, want %q", got, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestSetApprovalStatus(t *testing.T) {
+	tests := []struct {
+		name        string
+		current     string
+		newStatus   string
+		wantErr     bool
+		wantErrCode string
+	}{
+		{"pending → approved", ApprovalStatusPending, ApprovalStatusApproved, false, ""},
+		{"approved → rejected", ApprovalStatusApproved, ApprovalStatusRejected, false, ""},
+		{"rejected → approved", ApprovalStatusRejected, ApprovalStatusApproved, false, ""},
+		{"empty → approved", "", ApprovalStatusApproved, false, ""},
+		{"invalid status", ApprovalStatusPending, "unknown", true, ErrorCodeCorpSigningInvalidApprovalStatus},
+		{"no-op same status", ApprovalStatusApproved, ApprovalStatusApproved, true, ErrorCodeCorpSigningApprovalUnchanged},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.current}
+			err := cs.SetApprovalStatus(tt.newStatus)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("SetApprovalStatus: expected error, got nil")
+				}
+				if tt.wantErrCode != "" && !IsErrorOf(err, tt.wantErrCode) {
+					t.Errorf("SetApprovalStatus: expected error code %q, got %v", tt.wantErrCode, err)
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("SetApprovalStatus: unexpected error %v", err)
+				}
+				if cs.ApprovalStatus != tt.newStatus {
+					t.Errorf("SetApprovalStatus: got %q, want %q", cs.ApprovalStatus, tt.newStatus)
+				}
+			}
+		})
+	}
 }

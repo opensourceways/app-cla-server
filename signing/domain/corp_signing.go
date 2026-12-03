@@ -11,6 +11,12 @@ const (
 	RoleManager = "manager"
 )
 
+const (
+	ApprovalStatusPending  = "pending"
+	ApprovalStatusApproved = "approved"
+	ApprovalStatusRejected = "rejected"
+)
+
 type AllSingingInfo = map[string]string
 
 type Representative struct {
@@ -48,6 +54,8 @@ type CorpSigning struct {
 	ClaNotifyTime  int64  // 上次通知时间(unix timestamp)
 
 	AutoApproveEmployees bool // 企业超管开启后，员工签署自动通过，无需管理员审批
+
+	ApprovalStatus string // 审批状态: approved/rejected/pending; 空值兼容旧数据
 }
 
 func (cs *CorpSigning) CorpName() dp.CorpName {
@@ -286,6 +294,36 @@ func (cs *CorpSigning) SetAutoApprove(enabled bool) {
 	cs.AutoApproveEmployees = enabled
 }
 
+// ResolveApprovalStatus returns the effective approval status. For old data
+// where ApprovalStatus is empty, it is inferred from the Admin field:
+// admin present  → approved; admin absent → pending.
+func (cs *CorpSigning) ResolveApprovalStatus() string {
+	if cs.ApprovalStatus != "" {
+		return cs.ApprovalStatus
+	}
+	if !cs.Admin.IsEmpty() {
+		return ApprovalStatusApproved
+	}
+	return ApprovalStatusPending
+}
+
+// SetApprovalStatus validates and sets the approval status. It rejects
+// unknown values and no-op transitions.
+func (cs *CorpSigning) SetApprovalStatus(status string) error {
+	switch status {
+	case ApprovalStatusApproved, ApprovalStatusRejected, ApprovalStatusPending:
+	default:
+		return NewDomainError(ErrorCodeCorpSigningInvalidApprovalStatus)
+	}
+
+	if cs.ApprovalStatus == status {
+		return NewDomainError(ErrorCodeCorpSigningApprovalUnchanged)
+	}
+
+	cs.ApprovalStatus = status
+	return nil
+}
+
 func (cs *CorpSigning) SetLatestClaId(latestClaId string) error {
 	if cs.HasSignedCLA(latestClaId) {
 		return NewDomainError(ErrorCodeCorpSigningCLAIsLatest)
@@ -346,4 +384,5 @@ func (cs *CorpSigning) OverwriteApplication(
 	cs.Link = newLink
 	cs.Date = time.Now().Format(time.DateOnly)
 	cs.HasPDF = false
+	cs.ApprovalStatus = ApprovalStatusPending
 }

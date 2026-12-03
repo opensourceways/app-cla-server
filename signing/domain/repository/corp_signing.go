@@ -12,6 +12,7 @@ type CorpSigningSummary struct {
 	CLANotify      string
 	ClaNotifyCount int
 	ClaNotifyTime  int64
+	ApprovalStatus string
 	Link           domain.LinkInfo
 	Rep            domain.Representative
 	Corp           domain.Corporation
@@ -73,6 +74,7 @@ type CorpSigning interface {
 	HasSignedCLA(*domain.CLAIndex, dp.CLAType) (bool, error)
 	UpdateClaId(cs *domain.CorpSigning) error
 	UpdateAutoApprove(cs *domain.CorpSigning) error
+	UpdateApprovalStatus(cs *domain.CorpSigning) error
 	FindPendingAgreements(linkId string) ([]CorpSigningSummary, error)
 	SetPendingCLAForLink(linkId, newClaId string) error
 }

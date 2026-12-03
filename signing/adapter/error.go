@@ -63,6 +63,12 @@ func codeMap(code string) models.ModelErrCode {
 	case domain.ErrorCodeCorpSigningAlreadyApproved:
 		return models.ErrCorpSigningAlreadyApproved
 
+	case domain.ErrorCodeCorpSigningApprovalUnchanged:
+		return models.ErrCorpSigningApprovalUnchanged
+
+	case domain.ErrorCodeCorpSigningInvalidApprovalStatus:
+		return models.ErrBadRequestParameter
+
 	// corp pdf
 	case domain.ErrorCodeCorpPDFNotFound:
 		return models.ErrUnuploaed

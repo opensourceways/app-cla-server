@@ -62,6 +62,10 @@ const (
 	ErrAutoApprovalNoManager   ModelErrCode = "auto_approval_no_manager"
 )
 
+const (
+	ErrCorpSigningAlreadyApproved ModelErrCode = "corp_signing_already_approved"
+)
+
 type IModelError interface {
 	Error() string
 	IsErrorOf(ModelErrCode) bool

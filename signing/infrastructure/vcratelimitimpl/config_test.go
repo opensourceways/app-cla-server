@@ -6,8 +6,8 @@ func TestConfigSetDefault(t *testing.T) {
 	cfg := &Config{}
 	cfg.SetDefault()
 
-	if cfg.Threshold != 10 {
-		t.Errorf("Threshold: got %d, want 10", cfg.Threshold)
+	if cfg.Threshold != 100 {
+		t.Errorf("Threshold: got %d, want 100", cfg.Threshold)
 	}
 	if cfg.Window != 60 {
 		t.Errorf("Window: got %d, want 60", cfg.Window)

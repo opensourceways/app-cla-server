@@ -1,0 +1,25 @@
+version: 2
+
+secret:
+  ignored_paths:
+    - "controllers/error.go"
+    - "models/error.go"
+    - "signing/domain/error.go"
+    - "signing/adapter/error.go"
+  ignored_matches:
+    - name: "error code constant - not a real password"
+      match: "wrong_id_or_pw"
+    - name: "error code constant - not a real password"
+      match: "7695ceef75a9054c3bf7598f540ecfda5727a9af00d7bdcaf8215a2666dab506"
+    - name: "error code constant - not a real password"
+      match: "same_password"
+    - name: "error code constant - not a real password"
+      match: "invalid_password"
+    - name: "error code constant - not a real key"
+      match: "missing_pw_retrieval_key"
+    - name: "error code constant - not a real token"
+      match: "missing_token"
+    - name: "error code constant - not a real token"
+      match: "no_refresh_token"
+    - name: "error code constant - not a real token"
+      match: "invalid_token"

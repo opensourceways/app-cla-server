@@ -2,7 +2,7 @@ package controllers
 
 import (
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"strings"
 
@@ -95,7 +95,7 @@ func (ctl *baseController) readInputFile(fileName string, maxSize int, fileType 
 	}
 	defer f.Close()
 
-	data, err := ioutil.ReadAll(f)
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return nil, newFailedApiResult(500, errSystemError, err)
 	}

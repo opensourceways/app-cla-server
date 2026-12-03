@@ -2,7 +2,6 @@ package adapter
 
 import (
 	"errors"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"strconv"
@@ -342,24 +341,26 @@ func (adapter *claAdatper) DiffPreview(userId, linkId string, opt *models.CLADif
 		return models.CLADiffPreviewResult{IsNew: true, DiffHTML: ""}, nil
 	}
 
-	outHtml, err := ioutil.TempFile("", "cla_diff_out_*.html")
+	outHtml, err := os.CreateTemp("", "cla_diff_out_*.html")
 	if err != nil {
 		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, err)
 	}
 	outHtmlPath := outHtml.Name()
-	outHtml.Close()
+	if e := outHtml.Close(); e != nil {
+		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, e)
+	}
 	defer os.Remove(outHtmlPath)
 
 	if err := adapter.runGenerateDiff(oldFile, newFile, outHtmlPath); err != nil {
 		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, err)
 	}
 
-	html, err := ioutil.ReadFile(outHtmlPath)
+	htmlContent, err := os.ReadFile(outHtmlPath)
 	if err != nil {
 		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, err)
 	}
 
-	return models.CLADiffPreviewResult{IsNew: false, DiffHTML: string(html)}, nil
+	return models.CLADiffPreviewResult{IsNew: false, DiffHTML: string(htmlContent)}, nil
 }
 
 func (adapter *claAdatper) runGenerateDiff(oldFile, newFile, outFile string) error {

@@ -2,7 +2,7 @@ package util
 
 import (
 	"errors"
-	"io/ioutil"
+	"io"
 	"strings"
 	"time"
 )
@@ -88,7 +88,7 @@ func DownloadFile(url, fileType string, maxSize int) ([]byte, error) {
 			}
 		}
 
-		content, err = ioutil.ReadAll(resp.Body)
+		content, err = io.ReadAll(resp.Body)
 		err1 := resp.Body.Close()
 
 		return MultiErrors(err, err1)

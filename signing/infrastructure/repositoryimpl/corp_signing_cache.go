@@ -467,7 +467,11 @@ func (c *cachedCorpSigning) UpdateAutoApprove(cs *domain.CorpSigning) error {
 }
 
 func (c *cachedCorpSigning) UpdateApprovalStatus(cs *domain.CorpSigning) error {
-	return c.repo.UpdateApprovalStatus(cs)
+	err := c.repo.UpdateApprovalStatus(cs)
+	if err == nil {
+		go c.invalidateLink(cs.Link.Id)
+	}
+	return err
 }
 
 func (c *cachedCorpSigning) ListTriggered() ([]TriggeredCorp, error) {

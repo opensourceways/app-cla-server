@@ -14,11 +14,17 @@ type CLAController struct {
 }
 
 func (ctl *CLAController) Prepare() {
-	if ctl.isGetRequest() && !strings.HasSuffix(ctl.routerPattern(), "/:link_id") {
+	if ctl.shouldSkipPermission() {
 		ctl.apiPrepare("")
 	} else {
 		ctl.apiPrepare(PermissionOwnerOfOrg)
 	}
+}
+
+func (ctl *CLAController) shouldSkipPermission() bool {
+	return ctl.isGetRequest() &&
+		!strings.HasSuffix(ctl.routerPattern(), "/:link_id") &&
+		!strings.HasSuffix(ctl.routerPattern(), "/template")
 }
 
 // @Title Add

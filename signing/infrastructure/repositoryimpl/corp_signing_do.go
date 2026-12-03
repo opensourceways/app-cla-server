@@ -33,6 +33,7 @@ const (
 	fieldClaNotifyTime  = "cla_notify_time"
 	fieldAutoApprove    = "auto_approve_employees"
 	fieldAllInfo        = "info"
+	fieldApproved       = "approved"
 )
 
 func toCorpSigningDO(v *domain.CorpSigning) corpSigningDO {
@@ -69,6 +70,7 @@ func toCorpSigningDOForMigrate(v *domain.CorpSigning) corpSigningDO {
 		ClaNotifyCount:       v.ClaNotifyCount,
 		ClaNotifyTime:        v.ClaNotifyTime,
 		AutoApproveEmployees: v.AutoApproveEmployees,
+		Approved:             v.Approved,
 	}
 }
 
@@ -94,6 +96,8 @@ type corpSigningDO struct {
 	ClaNotifyCount       int                 `bson:"cla_notify_count" json:"cla_notify_count"`
 	ClaNotifyTime        int64               `bson:"cla_notify_time"  json:"cla_notify_time"`
 	AutoApproveEmployees bool                `bson:"auto_approve_employees" json:"auto_approve_employees"`
+
+	Approved bool `bson:"approved" json:"approved,omitempty"`
 
 	// uploading pdf or adding email domain will trigger individual signing checking
 	// which will delete the one that belongs to a corp.
@@ -160,6 +164,7 @@ func (do *corpSigningDO) toCorpSigning() domain.CorpSigning {
 		ClaNotifyCount:       do.ClaNotifyCount,
 		ClaNotifyTime:        do.ClaNotifyTime,
 		AutoApproveEmployees: do.AutoApproveEmployees,
+		Approved:             do.Approved,
 	}
 }
 

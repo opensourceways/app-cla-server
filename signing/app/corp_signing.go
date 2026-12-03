@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/opensourceways/obs-sdk/go/log"
+
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/claservice"
@@ -81,7 +83,7 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return err
 	}
 
-	if !existing.Admin.IsEmpty() {
+	if existing.IsApproved() {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 	}
 
@@ -97,6 +99,13 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 	}
 
 	existing.OverwriteApplication(cmd.CorpName, cmd.Rep, cmd.AllSingingInfo, cmd.Link)
+
+	log.Info("[audit] corp_signing_overwrite",
+		"link_id", cmd.Link.Id,
+		"corp_signing_id", existing.Id,
+		"rep_email", cmd.Rep.EmailAddr.EmailAddr(),
+		"new_corp_name", cmd.CorpName.CorpName(),
+	)
 
 	return s.repo.UpdateApplication(&existing)
 }

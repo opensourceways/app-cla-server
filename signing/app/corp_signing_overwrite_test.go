@@ -116,6 +116,19 @@ func pendingCorpSigning() domain.CorpSigning {
 
 func approvedCorpSigning() domain.CorpSigning {
 	cs := pendingCorpSigning()
+	cs.Approved = true
+	cs.Admin = domain.Manager{
+		Id: "admin1",
+		Representative: domain.Representative{
+			Name:      dp.CreateName("OldRep"),
+			EmailAddr: dp.CreateEmailAddr(testRepEmail),
+		},
+	}
+	return cs
+}
+
+func legacyApprovedCorpSigning() domain.CorpSigning {
+	cs := pendingCorpSigning()
 	cs.Admin = domain.Manager{
 		Id: "admin1",
 		Representative: domain.Representative{
@@ -173,6 +186,9 @@ func TestSignPendingDirectlyOverwritesApplication(t *testing.T) {
 		if repo.lastUpdated.HasPDF {
 			t.Error("HasPDF should be false after overwrite")
 		}
+		if repo.lastUpdated.Approved {
+			t.Error("Approved should be false after overwrite")
+		}
 	}
 }
 
@@ -188,6 +204,28 @@ func TestSignAlreadyApprovedReturnsAlreadyApproved(t *testing.T) {
 	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for already approved")
+	}
+	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
+	if repo.addCalls != 0 {
+		t.Errorf("Add should not be called, got %d", repo.addCalls)
+	}
+	if repo.updateAppCalls != 0 {
+		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
+	}
+}
+
+func TestSignLegacyApprovedByAdminOnlyReturnsAlreadyApproved(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return legacyApprovedCorpSigning(), true, nil
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	err := s.Sign(makeSignCmd())
+	if err == nil {
+		t.Fatal("Sign: expected error for legacy approved (Admin set, Approved field false)")
 	}
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.addCalls != 0 {

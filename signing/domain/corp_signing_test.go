@@ -62,6 +62,16 @@ func TestCorpSigningCanRemove(t *testing.T) {
 	if cs2.CanRemove() != nil {
 		t.Error("CanRemove should succeed when admin is empty")
 	}
+
+	cs3 := &CorpSigning{Approved: true}
+	if cs3.CanRemove() == nil {
+		t.Error("CanRemove should fail when Approved is true")
+	}
+
+	cs4 := &CorpSigning{Approved: true, Admin: Manager{Id: "admin1"}}
+	if cs4.CanRemove() == nil {
+		t.Error("CanRemove should fail when both Approved and admin exist")
+	}
 }
 
 func TestCorpSigningCanSetAdmin(t *testing.T) {
@@ -105,6 +115,32 @@ func TestCorpSigningSetAdmin(t *testing.T) {
 	}
 	if cs.Admin.Date == "" {
 		t.Error("Admin.Date should be set after SetAdmin")
+	}
+	if !cs.Approved {
+		t.Error("Approved should be true after SetAdmin")
+	}
+}
+
+func TestIsApproved(t *testing.T) {
+	tests := []struct {
+		name     string
+		approved bool
+		adminId  string
+		want     bool
+	}{
+		{"not approved, no admin", false, "", false},
+		{"approved, no admin", true, "", true},
+		{"not approved, has admin (historical compat)", false, "admin1", true},
+		{"approved, has admin", true, "admin1", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{Approved: tt.approved, Admin: Manager{Id: tt.adminId}}
+			if got := cs.IsApproved(); got != tt.want {
+				t.Errorf("IsApproved() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -271,8 +307,9 @@ func TestOverwriteApplication(t *testing.T) {
 	email := dp.CreateEmailAddr(testRepEmailAddr)
 	oldDate := "2024-01-01"
 	cs := CorpSigning{
-		Id:   "cs1",
-		Date: oldDate,
+		Id:       "cs1",
+		Date:     oldDate,
+		Approved: true,
 		Link: LinkInfo{
 			Id:      "link1",
 			CLAInfo: CLAInfo{CLAId: "cla-old", Language: dp.CreateLanguage("zh")},
@@ -311,6 +348,7 @@ func TestOverwriteApplication(t *testing.T) {
 		{"Link.Language overwritten", cs.Link.Language.Language() == "en"},
 		{"Date refreshed", cs.Date != oldDate},
 		{"HasPDF cleared", !cs.HasPDF},
+		{"Approved cleared", !cs.Approved},
 		{"Corp.PrimaryEmailDomain set", cs.Corp.PrimaryEmailDomain == testEmailDomain},
 	}
 

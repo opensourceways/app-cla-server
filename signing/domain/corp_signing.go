@@ -48,6 +48,8 @@ type CorpSigning struct {
 	ClaNotifyTime  int64  // 上次通知时间(unix timestamp)
 
 	AutoApproveEmployees bool // 企业超管开启后，员工签署自动通过，无需管理员审批
+
+	Approved bool // 企业法人申请是否已审批通过。历史记录无此字段时通过 Admin 非空兼容
 }
 
 func (cs *CorpSigning) CorpName() dp.CorpName {
@@ -76,8 +78,12 @@ func (cs *CorpSigning) PrimaryEmailDomain() string {
 	return cs.Corp.PrimaryEmailDomain
 }
 
+func (cs *CorpSigning) IsApproved() bool {
+	return cs.Approved || !cs.Admin.IsEmpty()
+}
+
 func (cs *CorpSigning) CanRemove() error {
-	if !cs.Admin.IsEmpty() {
+	if cs.IsApproved() {
 		return NewDomainError(ErrorCodeCorpSigningCanNotDelete)
 	}
 
@@ -100,6 +106,7 @@ func (cs *CorpSigning) SetAdmin(adminId string) {
 	cs.Admin.Id = adminId
 	cs.Admin.Representative = cs.Rep
 	cs.Admin.Date = time.Now().Format("2006-01-02")
+	cs.Approved = true
 }
 
 func (cs *CorpSigning) AddEmailDomain(email dp.EmailAddr) error {
@@ -346,4 +353,5 @@ func (cs *CorpSigning) OverwriteApplication(
 	cs.Link = newLink
 	cs.Date = time.Now().Format(time.DateOnly)
 	cs.HasPDF = false
+	cs.Approved = false
 }

@@ -32,8 +32,8 @@ const (
 	fieldClaNotifyCount = "cla_notify_count"
 	fieldClaNotifyTime  = "cla_notify_time"
 	fieldAutoApprove    = "auto_approve_employees"
-	fieldAllInfo         = "info"
-	fieldApprovalStatus  = "approval_status"
+	fieldAllInfo        = "info"
+	fieldApprovalStatus = "approval_status"
 )
 
 func toCorpSigningDO(v *domain.CorpSigning) corpSigningDO {

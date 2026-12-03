@@ -513,15 +513,15 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 	}
 
 	updateDoc := bson.M{
-		fieldDate:     cs.Date,
-		fieldCLAId:    cs.Link.CLAId,
-		fieldLang:     cs.Link.Language.Language(),
-		fieldRep:      toRepDO(&cs.Rep),
-		fieldCorp:     toCorpDO(&cs.Corp),
-		fieldHasPDF:   cs.HasPDF,
-		fieldPDF:      nil,
-		fieldAllInfo:         cs.AllInfo,
-		fieldApprovalStatus:  cs.ApprovalStatus,
+		fieldDate:           cs.Date,
+		fieldCLAId:          cs.Link.CLAId,
+		fieldLang:           cs.Link.Language.Language(),
+		fieldRep:            toRepDO(&cs.Rep),
+		fieldCorp:           toCorpDO(&cs.Corp),
+		fieldHasPDF:         cs.HasPDF,
+		fieldPDF:            nil,
+		fieldAllInfo:        cs.AllInfo,
+		fieldApprovalStatus: cs.ApprovalStatus,
 	}
 
 	if err = impl.dao.UpdateDoc(filter, updateDoc, cs.Version); err != nil && impl.dao.IsDocNotExists(err) {

@@ -520,8 +520,8 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 		fieldCorp:     toCorpDO(&cs.Corp),
 		fieldHasPDF:   cs.HasPDF,
 		fieldPDF:      nil,
-		fieldAllInfo:  cs.AllInfo,
-		fieldApproved: cs.Approved,
+		fieldAllInfo:         cs.AllInfo,
+		fieldApprovalStatus:  cs.ApprovalStatus,
 	}
 
 	if err = impl.dao.UpdateDoc(filter, updateDoc, cs.Version); err != nil && impl.dao.IsDocNotExists(err) {

@@ -83,7 +83,7 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return err
 	}
 
-	if existing.IsApproved() {
+	if !existing.IsPending() {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 	}
 

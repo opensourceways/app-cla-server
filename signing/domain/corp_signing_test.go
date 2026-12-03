@@ -63,14 +63,19 @@ func TestCorpSigningCanRemove(t *testing.T) {
 		t.Error("CanRemove should succeed when admin is empty")
 	}
 
-	cs3 := &CorpSigning{Approved: true}
+	cs3 := &CorpSigning{ApprovalStatus: ApprovalStatusApproved}
 	if cs3.CanRemove() == nil {
-		t.Error("CanRemove should fail when Approved is true")
+		t.Error("CanRemove should fail when ApprovalStatus is approved")
 	}
 
-	cs4 := &CorpSigning{Approved: true, Admin: Manager{Id: "admin1"}}
+	cs4 := &CorpSigning{ApprovalStatus: ApprovalStatusApproved, Admin: Manager{Id: "admin1"}}
 	if cs4.CanRemove() == nil {
-		t.Error("CanRemove should fail when both Approved and admin exist")
+		t.Error("CanRemove should fail when both approved and admin exist")
+	}
+
+	cs5 := &CorpSigning{ApprovalStatus: ApprovalStatusRejected}
+	if cs5.CanRemove() != nil {
+		t.Error("CanRemove should succeed when ApprovalStatus is rejected (not approved)")
 	}
 }
 
@@ -116,29 +121,78 @@ func TestCorpSigningSetAdmin(t *testing.T) {
 	if cs.Admin.Date == "" {
 		t.Error("Admin.Date should be set after SetAdmin")
 	}
-	if !cs.Approved {
-		t.Error("Approved should be true after SetAdmin")
+	if cs.ApprovalStatus != ApprovalStatusApproved {
+		t.Error("ApprovalStatus should be approved after SetAdmin")
 	}
 }
 
 func TestIsApproved(t *testing.T) {
 	tests := []struct {
-		name     string
-		approved bool
-		adminId  string
-		want     bool
+		name           string
+		approvalStatus string
+		adminId        string
+		want           bool
 	}{
-		{"not approved, no admin", false, "", false},
-		{"approved, no admin", true, "", true},
-		{"not approved, has admin (historical compat)", false, "admin1", true},
-		{"approved, has admin", true, "admin1", true},
+		{"pending, no admin", ApprovalStatusPending, "", false},
+		{"approved, no admin", ApprovalStatusApproved, "", true},
+		{"rejected, no admin", ApprovalStatusRejected, "", false},
+		{"empty status, no admin (historical)", "", "", false},
+		{"empty status, has admin (historical compat)", "", "admin1", true},
+		{"approved, has admin", ApprovalStatusApproved, "admin1", true},
+		{"pending, has admin (edge)", ApprovalStatusPending, "admin1", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cs := &CorpSigning{Approved: tt.approved, Admin: Manager{Id: tt.adminId}}
+			cs := &CorpSigning{ApprovalStatus: tt.approvalStatus, Admin: Manager{Id: tt.adminId}}
 			if got := cs.IsApproved(); got != tt.want {
 				t.Errorf("IsApproved() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsPending(t *testing.T) {
+	tests := []struct {
+		name           string
+		approvalStatus string
+		adminId        string
+		want           bool
+	}{
+		{"pending, no admin", ApprovalStatusPending, "", true},
+		{"approved, no admin", ApprovalStatusApproved, "", false},
+		{"rejected, no admin", ApprovalStatusRejected, "", false},
+		{"empty status, no admin (historical)", "", "", true},
+		{"empty status, has admin (historical compat)", "", "admin1", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.approvalStatus, Admin: Manager{Id: tt.adminId}}
+			if got := cs.IsPending(); got != tt.want {
+				t.Errorf("IsPending() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsRejected(t *testing.T) {
+	tests := []struct {
+		name           string
+		approvalStatus string
+		want           bool
+	}{
+		{"pending", ApprovalStatusPending, false},
+		{"approved", ApprovalStatusApproved, false},
+		{"rejected", ApprovalStatusRejected, true},
+		{"empty (historical)", "", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.approvalStatus}
+			if got := cs.IsRejected(); got != tt.want {
+				t.Errorf("IsRejected() = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -307,9 +361,9 @@ func TestOverwriteApplication(t *testing.T) {
 	email := dp.CreateEmailAddr(testRepEmailAddr)
 	oldDate := "2024-01-01"
 	cs := CorpSigning{
-		Id:       "cs1",
-		Date:     oldDate,
-		Approved: true,
+		Id:             "cs1",
+		Date:           oldDate,
+		ApprovalStatus: ApprovalStatusApproved,
 		Link: LinkInfo{
 			Id:      "link1",
 			CLAInfo: CLAInfo{CLAId: "cla-old", Language: dp.CreateLanguage("zh")},
@@ -348,7 +402,7 @@ func TestOverwriteApplication(t *testing.T) {
 		{"Link.Language overwritten", cs.Link.Language.Language() == "en"},
 		{"Date refreshed", cs.Date != oldDate},
 		{"HasPDF cleared", !cs.HasPDF},
-		{"Approved cleared", !cs.Approved},
+		{"ApprovalStatus reset to pending", cs.ApprovalStatus == ApprovalStatusPending},
 		{"Corp.PrimaryEmailDomain set", cs.Corp.PrimaryEmailDomain == testEmailDomain},
 	}
 

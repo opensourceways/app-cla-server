@@ -11,6 +11,12 @@ const (
 	RoleManager = "manager"
 )
 
+const (
+	ApprovalStatusPending  = "pending"
+	ApprovalStatusApproved = "approved"
+	ApprovalStatusRejected = "rejected"
+)
+
 type AllSingingInfo = map[string]string
 
 type Representative struct {
@@ -49,7 +55,8 @@ type CorpSigning struct {
 
 	AutoApproveEmployees bool // 企业超管开启后，员工签署自动通过，无需管理员审批
 
-	Approved bool // 企业法人申请是否已审批通过。历史记录无此字段时通过 Admin 非空兼容
+	ApprovalStatus string // 企业法人申请审批状态: pending/approved/rejected。
+	// 历史记录无此字段时为空，通过 Admin 非空兼容判断为 approved。
 }
 
 func (cs *CorpSigning) CorpName() dp.CorpName {
@@ -79,7 +86,17 @@ func (cs *CorpSigning) PrimaryEmailDomain() string {
 }
 
 func (cs *CorpSigning) IsApproved() bool {
-	return cs.Approved || !cs.Admin.IsEmpty()
+	return cs.ApprovalStatus == ApprovalStatusApproved ||
+		(cs.ApprovalStatus == "" && !cs.Admin.IsEmpty())
+}
+
+func (cs *CorpSigning) IsPending() bool {
+	return cs.ApprovalStatus == ApprovalStatusPending ||
+		(cs.ApprovalStatus == "" && cs.Admin.IsEmpty())
+}
+
+func (cs *CorpSigning) IsRejected() bool {
+	return cs.ApprovalStatus == ApprovalStatusRejected
 }
 
 func (cs *CorpSigning) CanRemove() error {
@@ -106,7 +123,7 @@ func (cs *CorpSigning) SetAdmin(adminId string) {
 	cs.Admin.Id = adminId
 	cs.Admin.Representative = cs.Rep
 	cs.Admin.Date = time.Now().Format("2006-01-02")
-	cs.Approved = true
+	cs.ApprovalStatus = ApprovalStatusApproved
 }
 
 func (cs *CorpSigning) AddEmailDomain(email dp.EmailAddr) error {
@@ -353,5 +370,5 @@ func (cs *CorpSigning) OverwriteApplication(
 	cs.Link = newLink
 	cs.Date = time.Now().Format(time.DateOnly)
 	cs.HasPDF = false
-	cs.Approved = false
+	cs.ApprovalStatus = ApprovalStatusPending
 }

@@ -16,11 +16,12 @@ type CmdToSignCorpCLA struct {
 
 func (cmd *CmdToSignCorpCLA) toCorpSigning() domain.CorpSigning {
 	return domain.CorpSigning{
-		Date:    util.Date(),
-		Link:    cmd.Link,
-		Rep:     cmd.Rep,
-		Corp:    domain.NewCorporation(cmd.CorpName, cmd.Rep.EmailAddr),
-		AllInfo: cmd.AllSingingInfo,
+		Date:           util.Date(),
+		Link:           cmd.Link,
+		Rep:            cmd.Rep,
+		Corp:           domain.NewCorporation(cmd.CorpName, cmd.Rep.EmailAddr),
+		AllInfo:        cmd.AllSingingInfo,
+		ApprovalStatus: domain.ApprovalStatusPending,
 	}
 }
 

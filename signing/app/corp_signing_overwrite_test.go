@@ -116,7 +116,7 @@ func pendingCorpSigning() domain.CorpSigning {
 
 func approvedCorpSigning() domain.CorpSigning {
 	cs := pendingCorpSigning()
-	cs.Approved = true
+	cs.ApprovalStatus = domain.ApprovalStatusApproved
 	cs.Admin = domain.Manager{
 		Id: "admin1",
 		Representative: domain.Representative{
@@ -124,6 +124,12 @@ func approvedCorpSigning() domain.CorpSigning {
 			EmailAddr: dp.CreateEmailAddr(testRepEmail),
 		},
 	}
+	return cs
+}
+
+func rejectedCorpSigning() domain.CorpSigning {
+	cs := pendingCorpSigning()
+	cs.ApprovalStatus = domain.ApprovalStatusRejected
 	return cs
 }
 
@@ -186,8 +192,8 @@ func TestSignPendingDirectlyOverwritesApplication(t *testing.T) {
 		if repo.lastUpdated.HasPDF {
 			t.Error("HasPDF should be false after overwrite")
 		}
-		if repo.lastUpdated.Approved {
-			t.Error("Approved should be false after overwrite")
+		if repo.lastUpdated.ApprovalStatus != domain.ApprovalStatusPending {
+			t.Error("ApprovalStatus should be pending after overwrite")
 		}
 	}
 }
@@ -225,7 +231,29 @@ func TestSignLegacyApprovedByAdminOnlyReturnsAlreadyApproved(t *testing.T) {
 
 	err := s.Sign(makeSignCmd())
 	if err == nil {
-		t.Fatal("Sign: expected error for legacy approved (Admin set, Approved field false)")
+		t.Fatal("Sign: expected error for legacy approved (Admin set, ApprovalStatus empty)")
+	}
+	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
+	if repo.addCalls != 0 {
+		t.Errorf("Add should not be called, got %d", repo.addCalls)
+	}
+	if repo.updateAppCalls != 0 {
+		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
+	}
+}
+
+func TestSignRejectedReturnsAlreadyApproved(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return rejectedCorpSigning(), true, nil
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	err := s.Sign(makeSignCmd())
+	if err == nil {
+		t.Fatal("Sign: expected error for rejected application")
 	}
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.addCalls != 0 {

@@ -107,7 +107,15 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		"new_corp_name", cmd.CorpName.CorpName(),
 	)
 
-	return s.repo.UpdateApplication(&existing)
+	if err := s.repo.UpdateApplication(&existing); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			if latest, e := s.repo.Find(existing.Id); e == nil && !latest.IsPending() {
+				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+			}
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *corpSigningService) Remove(userId, csId string) error {

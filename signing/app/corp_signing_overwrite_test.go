@@ -317,6 +317,57 @@ func TestSignUpdateApplicationErrorPropagates(t *testing.T) {
 	}
 }
 
+func TestSignConcurrentUpdateApprovedReturnsAlreadyApproved(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{
+			findFn: func(index string) (domain.CorpSigning, error) {
+				return approvedCorpSigning(), nil
+			},
+		},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+		updateAppFn: func(cs *domain.CorpSigning) error {
+			return commonRepo.NewErrorConcurrentUpdating(errors.New("version mismatch"))
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	err := s.Sign(makeSignCmd())
+	if err == nil {
+		t.Fatal("Sign: expected error for concurrent update with approved status")
+	}
+	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
+	if repo.updateAppCalls != 1 {
+		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+	}
+}
+
+func TestSignConcurrentUpdateStillPendingPropagatesError(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{
+			findFn: func(index string) (domain.CorpSigning, error) {
+				return pendingCorpSigning(), nil
+			},
+		},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+		updateAppFn: func(cs *domain.CorpSigning) error {
+			return commonRepo.NewErrorConcurrentUpdating(errors.New("version mismatch"))
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	err := s.Sign(makeSignCmd())
+	if err == nil {
+		t.Fatal("Sign: expected error for concurrent update still pending")
+	}
+	if !commonRepo.IsErrorConcurrentUpdating(err) {
+		t.Errorf("expected concurrent updating error, got %v", err)
+	}
+}
+
 func TestSignNoHistoryAddDuplicateReturnsReSigning(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},

@@ -3,10 +3,12 @@ package app
 import (
 	"errors"
 	"testing"
+	"time"
 
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
+	"github.com/opensourceways/app-cla-server/signing/domain/emailservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain/vcservice"
 )
@@ -430,4 +432,107 @@ func TestSignPendingNoConflictChecksNameThenUpdates(t *testing.T) {
 	if nameCheckArgs.excludeId != "cs1" {
 		t.Errorf("name check excludeId: got %s, want cs1", nameCheckArgs.excludeId)
 	}
+}
+
+func newCorpSigningServiceForSignTestWithLink(
+	repo repository.CorpSigning,
+	vc vcservice.VCService,
+	linkRepo repository.Link,
+) *corpSigningService {
+	return &corpSigningService{
+		repo:     repo,
+		vc:       verificationCodeService{vc: vc},
+		linkRepo: linkRepo,
+	}
+}
+
+type fakeEmailClient struct {
+	msgs chan *emailservice.EmailMessage
+}
+
+func (f *fakeEmailClient) SendEmail(msg *emailservice.EmailMessage) error {
+	f.msgs <- msg
+	return nil
+}
+
+func TestSignOverwriteNotifiesCommunityAdmin(t *testing.T) {
+	linkFindCalled := false
+	linkRepo := &fakeLinkRepo{
+		findFn: func(linkId string) (domain.Link, error) {
+			linkFindCalled = true
+			return domain.Link{
+				Id:  linkId,
+				Org: domain.OrgInfo{Alias: "TestOrg"},
+				Email: domain.EmailInfo{
+					Addr:     dp.CreateEmailAddr("admin@community.org"),
+					Platform: "test-platform",
+				},
+			}, nil
+		},
+	}
+
+	emailClient := &fakeEmailClient{msgs: make(chan *emailservice.EmailMessage, 1)}
+	emailservice.Register("test-platform", emailClient)
+
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+	}
+	s := newCorpSigningServiceForSignTestWithLink(repo, &fakeVCService{}, linkRepo)
+
+	assertSignNoError(t, s.Sign(makeSignCmd()))
+
+	if !linkFindCalled {
+		t.Error("linkRepo.Find should be called after successful overwrite")
+	}
+
+	select {
+	case msg := <-emailClient.msgs:
+		if msg.Subject == "" {
+			t.Error("email subject should not be empty")
+		}
+		if len(msg.To) != 1 {
+			t.Errorf("email To should have 1 recipient, got %d", len(msg.To))
+		}
+		if msg.To[0] != "admin@community.org" {
+			t.Errorf("email To: got %s, want admin@community.org", msg.To[0])
+		}
+		if msg.Content.Len() == 0 {
+			t.Error("email content should not be empty")
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("overwrite notification email was not received")
+	}
+}
+
+func TestSignOverwriteWithNilLinkRepoDoesNotPanic(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	assertSignNoError(t, s.Sign(makeSignCmd()))
+}
+
+func TestSignOverwriteWithLinkFindErrorDoesNotFailSign(t *testing.T) {
+	linkRepo := &fakeLinkRepo{
+		findFn: func(linkId string) (domain.Link, error) {
+			return domain.Link{}, errors.New("link not found")
+		},
+	}
+
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+	}
+	s := newCorpSigningServiceForSignTestWithLink(repo, &fakeVCService{}, linkRepo)
+
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 }

@@ -21,7 +21,7 @@ func NewCorpAdminService(
 }
 
 type CorpAdminService interface {
-	Add(userId, csId string) (string, ManagerDTO, error)
+	Add(userId, csId string, version int) (string, ManagerDTO, error)
 }
 
 type corpAdminService struct {
@@ -30,9 +30,14 @@ type corpAdminService struct {
 	userService userservice.UserService
 }
 
-func (s *corpAdminService) Add(userId, csId string) (linkId string, dto ManagerDTO, err error) {
+func (s *corpAdminService) Add(userId, csId string, version int) (linkId string, dto ManagerDTO, err error) {
 	cs, err := s.repo.Find(csId)
 	if err != nil {
+		return
+	}
+
+	if version >= 0 && version != cs.Version {
+		err = domain.NewDomainError(domain.ErrorCodeCorpSigningVersionMismatch)
 		return
 	}
 

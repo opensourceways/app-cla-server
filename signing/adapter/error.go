@@ -63,6 +63,9 @@ func codeMap(code string) models.ModelErrCode {
 	case domain.ErrorCodeCorpSigningAlreadyApproved:
 		return models.ErrCorpSigningAlreadyApproved
 
+	case domain.ErrorCodeCorpSigningVersionMismatch:
+		return models.ErrCorpSigningVersionMismatch
+
 	// corp pdf
 	case domain.ErrorCodeCorpPDFNotFound:
 		return models.ErrUnuploaed

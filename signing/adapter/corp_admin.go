@@ -13,10 +13,10 @@ type corpAdminAdatper struct {
 	s app.CorpAdminService
 }
 
-func (adapter *corpAdminAdatper) Add(userId, csId string) (
+func (adapter *corpAdminAdatper) Add(userId, csId string, version int) (
 	string, models.CorporationManagerCreateOption, models.IModelError,
 ) {
-	linkId, dto, err := adapter.s.Add(userId, csId)
+	linkId, dto, err := adapter.s.Add(userId, csId, version)
 	if err != nil {
 		return "", models.CorporationManagerCreateOption{}, toModelError(err)
 	}

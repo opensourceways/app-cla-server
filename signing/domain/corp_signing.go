@@ -112,7 +112,7 @@ func (cs *CorpSigning) CanSetAdmin() error {
 		return NewNotFoundDomainError(ErrorCodeCorpPDFNotFound)
 	}
 
-	if cs.IsApproved() || !cs.Admin.IsEmpty() {
+	if cs.IsApproved() {
 		return NewDomainError(ErrorCodeCorpAdminExists)
 	}
 

@@ -98,12 +98,6 @@ func makeSignCmd() *CmdToSignCorpCLA {
 	}
 }
 
-func makeSignCmdWithOverwrite() *CmdToSignCorpCLA {
-	cmd := makeSignCmd()
-	cmd.Overwrite = true
-	return cmd
-}
-
 func pendingCorpSigning() domain.CorpSigning {
 	return domain.CorpSigning{
 		Id:      "cs1",
@@ -171,7 +165,7 @@ func TestSignNoHistoryCreatesNew(t *testing.T) {
 	}
 }
 
-func TestSignPendingWithoutOverwriteReturnsPendingExists(t *testing.T) {
+func TestSignPendingDirectlyUpdatesApplication(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},
 		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -180,29 +174,7 @@ func TestSignPendingWithoutOverwriteReturnsPendingExists(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd())
-	if err == nil {
-		t.Fatal("Sign: expected error for pending without overwrite")
-	}
-	assertErrorCode(t, err, domain.ErrorCodeCorpSigningPendingExists)
-	if repo.addCalls != 0 {
-		t.Errorf("Add should not be called, got %d", repo.addCalls)
-	}
-	if repo.updateAppCalls != 0 {
-		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
-	}
-}
-
-func TestSignPendingWithOverwriteUpdatesApplication(t *testing.T) {
-	repo := &fakeCorpSigningRepoForOverwrite{
-		fakeCorpSigningRepo: fakeCorpSigningRepo{},
-		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
-			return pendingCorpSigning(), true, nil
-		},
-	}
-	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
-
-	assertSignNoError(t, s.Sign(makeSignCmdWithOverwrite()))
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.updateAppCalls != 1 {
 		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
 	}
@@ -306,7 +278,7 @@ func TestSignPendingWithCorpNameConflictReturnsReSigning(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmdWithOverwrite())
+	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for corp name conflict")
 	}
@@ -342,7 +314,7 @@ func TestSignUpdateApplicationErrorPropagates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	if err := s.Sign(makeSignCmdWithOverwrite()); err == nil {
+	if err := s.Sign(makeSignCmd()); err == nil {
 		t.Error("Sign should propagate UpdateApplication error")
 	}
 }
@@ -363,7 +335,7 @@ func TestSignConcurrentUpdateApprovedReturnsAlreadyApproved(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmdWithOverwrite())
+	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for concurrent update with approved status")
 	}
@@ -389,7 +361,7 @@ func TestSignConcurrentUpdateStillPendingPropagatesError(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmdWithOverwrite())
+	err := s.Sign(makeSignCmd())
 	if err == nil {
 		t.Fatal("Sign: expected error for concurrent update still pending")
 	}
@@ -447,7 +419,7 @@ func TestSignPendingNoConflictChecksNameThenUpdates(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	assertSignNoError(t, s.Sign(makeSignCmdWithOverwrite()))
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if nameCheckArgs.linkId != "link1" {
 		t.Errorf("name check linkId: got %s, want link1", nameCheckArgs.linkId)
 	}
@@ -510,7 +482,7 @@ func TestSignOverwriteNotifiesCommunityAdmin(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTestWithLink(repo, &fakeVCService{}, linkRepo)
 
-	assertSignNoError(t, s.Sign(makeSignCmdWithOverwrite()))
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 
 	if !linkFindCalled {
 		t.Error("linkRepo.Find should be called after successful overwrite")
@@ -544,7 +516,7 @@ func TestSignOverwriteWithNilLinkRepoDoesNotPanic(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	assertSignNoError(t, s.Sign(makeSignCmdWithOverwrite()))
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 }
 
 func TestSignOverwriteWithLinkFindErrorDoesNotFailSign(t *testing.T) {
@@ -562,5 +534,5 @@ func TestSignOverwriteWithLinkFindErrorDoesNotFailSign(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTestWithLink(repo, &fakeVCService{}, linkRepo)
 
-	assertSignNoError(t, s.Sign(makeSignCmdWithOverwrite()))
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 }

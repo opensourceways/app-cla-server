@@ -52,6 +52,7 @@ const (
 
 const (
 	errCorpSigningAlreadyApproved = string(models.ErrCorpSigningAlreadyApproved)
+	errCorpSigningPendingExists   = string(models.ErrCorpSigningPendingExists)
 )
 
 func parseModelError(err models.IModelError) *failedApiResult {

@@ -90,6 +90,10 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 	}
 
+	if !cmd.Overwrite {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningPendingExists)
+	}
+
 	corpDomain := cmd.Rep.EmailAddr.Domain()
 	conflict, err := s.repo.FindByNameAndDomain(
 		cmd.Link.Id, cmd.CorpName.CorpName(), corpDomain, existing.Id,

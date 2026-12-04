@@ -64,6 +64,7 @@ const (
 
 const (
 	ErrCorpSigningAlreadyApproved ModelErrCode = "corp_signing_already_approved"
+	ErrCorpSigningPendingExists   ModelErrCode = "corp_signing_pending_exists"
 )
 
 type IModelError interface {

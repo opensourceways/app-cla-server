@@ -12,7 +12,7 @@ import (
 type fakeCorpSigningRepoForApproval struct {
 	repository.CorpSigning
 
-	findFn                func(index string) (domain.CorpSigning, error)
+	findFn                 func(index string) (domain.CorpSigning, error)
 	updateApprovalStatusFn func(cs *domain.CorpSigning) error
 
 	updateApprovalStatusCalls int
@@ -51,9 +51,9 @@ func TestUpdateApprovalStatusApprove(t *testing.T) {
 	repo := &fakeCorpSigningRepoForApproval{
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
-				Id:              index,
-				Link:            domain.LinkInfo{Id: "link1"},
-				ApprovalStatus:  domain.ApprovalStatusPending,
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
 	}
@@ -75,9 +75,9 @@ func TestUpdateApprovalStatusReject(t *testing.T) {
 	repo := &fakeCorpSigningRepoForApproval{
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
-				Id:              index,
-				Link:            domain.LinkInfo{Id: "link1"},
-				ApprovalStatus:  domain.ApprovalStatusPending,
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
 	}
@@ -117,9 +117,9 @@ func TestUpdateApprovalStatusNoPermission(t *testing.T) {
 	repo := &fakeCorpSigningRepoForApproval{
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
-				Id:              index,
-				Link:            domain.LinkInfo{Id: "link1"},
-				ApprovalStatus:  domain.ApprovalStatusPending,
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
 	}
@@ -145,9 +145,9 @@ func TestUpdateApprovalStatusInvalidStatus(t *testing.T) {
 	repo := &fakeCorpSigningRepoForApproval{
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
-				Id:              index,
-				Link:            domain.LinkInfo{Id: "link1"},
-				ApprovalStatus:  domain.ApprovalStatusPending,
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
 	}
@@ -170,9 +170,9 @@ func TestUpdateApprovalStatusUnchanged(t *testing.T) {
 	repo := &fakeCorpSigningRepoForApproval{
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
-				Id:              index,
-				Link:            domain.LinkInfo{Id: "link1"},
-				ApprovalStatus:  domain.ApprovalStatusApproved,
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusApproved,
 			}, nil
 		},
 	}
@@ -214,9 +214,9 @@ func TestUpdateApprovalStatusRepoUpdateError(t *testing.T) {
 	repo := &fakeCorpSigningRepoForApproval{
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
-				Id:              index,
-				Link:            domain.LinkInfo{Id: "link1"},
-				ApprovalStatus:  domain.ApprovalStatusPending,
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
 		updateApprovalStatusFn: func(cs *domain.CorpSigning) error {
@@ -238,10 +238,10 @@ func TestUpdateApprovalStatusRepoUpdateError(t *testing.T) {
 
 func TestResolveApprovalStatusHelper(t *testing.T) {
 	tests := []struct {
-		name        string
-		status      string
-		adminEmpty  bool
-		wantStatus  string
+		name       string
+		status     string
+		adminEmpty bool
+		wantStatus string
 	}{
 		{"explicit approved", domain.ApprovalStatusApproved, true, domain.ApprovalStatusApproved},
 		{"explicit rejected", domain.ApprovalStatusRejected, true, domain.ApprovalStatusRejected},

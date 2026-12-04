@@ -97,7 +97,8 @@ type corpSigningDO struct {
 	ClaNotifyCount       int                 `bson:"cla_notify_count" json:"cla_notify_count"`
 	ClaNotifyTime        int64               `bson:"cla_notify_time"  json:"cla_notify_time"`
 	AutoApproveEmployees bool                `bson:"auto_approve_employees" json:"auto_approve_employees"`
-	ApprovalStatus       string              `bson:"approval_status" json:"approval_status,omitempty"`
+
+	ApprovalStatus string `bson:"approval_status" json:"approval_status,omitempty"`
 
 	// uploading pdf or adding email domain will trigger individual signing checking
 	// which will delete the one that belongs to a corp.
@@ -114,10 +115,11 @@ func (do *corpSigningDO) index() string {
 
 func (do *corpSigningDO) toCorpSigningSummary() repository.CorpSigningSummary {
 	return repository.CorpSigningSummary{
-		Id:   do.index(),
-		Rep:  do.Rep.toRep(),
-		Date: do.Date,
-		Corp: do.Corp.toCorp(),
+		Id:      do.index(),
+		Version: do.Version,
+		Rep:     do.Rep.toRep(),
+		Date:    do.Date,
+		Corp:    do.Corp.toCorp(),
 		Link: domain.LinkInfo{
 			Id: do.LinkId,
 			CLAInfo: domain.CLAInfo{

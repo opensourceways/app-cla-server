@@ -173,6 +173,8 @@ func (impl *corpSigning) FindAll(linkId string) ([]repository.CorpSigningSummary
 		fieldCLANotify:      1,
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
+		fieldVersion:        1,
+		fieldApprovalStatus: 1,
 	}
 
 	var dos []corpSigningDO
@@ -211,6 +213,8 @@ func (impl *corpSigning) FindAllWithPagination(linkId string, offset, limit int)
 		fieldCLANotify:      1,
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
+		fieldVersion:        1,
+		fieldApprovalStatus: 1,
 	}
 
 	var dos []corpSigningDO
@@ -280,6 +284,8 @@ func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, admin
 		fieldCLANotify:      1,
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
+		fieldVersion:        1,
+		fieldApprovalStatus: 1,
 	}
 
 	pipeline := bson.A{
@@ -524,14 +530,14 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 	}
 
 	updateDoc := bson.M{
-		fieldDate:          cs.Date,
-		fieldCLAId:         cs.Link.CLAId,
-		fieldLang:          cs.Link.Language.Language(),
-		fieldRep:           toRepDO(&cs.Rep),
-		fieldCorp:          toCorpDO(&cs.Corp),
-		fieldHasPDF:        cs.HasPDF,
-		fieldPDF:           nil,
-		fieldAllInfo:       cs.AllInfo,
+		fieldDate:           cs.Date,
+		fieldCLAId:          cs.Link.CLAId,
+		fieldLang:           cs.Link.Language.Language(),
+		fieldRep:            toRepDO(&cs.Rep),
+		fieldCorp:           toCorpDO(&cs.Corp),
+		fieldHasPDF:         cs.HasPDF,
+		fieldPDF:            nil,
+		fieldAllInfo:        cs.AllInfo,
 		fieldApprovalStatus: cs.ApprovalStatus,
 	}
 

@@ -11,14 +11,14 @@ import (
 )
 
 type mockCorpSigningService struct {
-	findByIdx          string
-	findCs             domain.CorpSigning
-	findErr            error
-	updateApprovalErr  error
+	findByIdx            string
+	findCs               domain.CorpSigning
+	findErr              error
+	updateApprovalErr    error
 	updateApprovalCalled bool
-	lastStatus         string
-	lastUserId         string
-	lastCsId           string
+	lastStatus           string
+	lastUserId           string
+	lastCsId             string
 }
 
 func (m *mockCorpSigningService) Verify(cmd *app.CmdToCreateVerificationCode) (string, error) {

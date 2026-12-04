@@ -206,8 +206,8 @@ func ListCorpEmailDomains(csId string) ([]string, IModelError) {
 }
 
 // corp admin
-func CreateCorporationAdministratorByAdapter(userId, csId string) (string, CorporationManagerCreateOption, IModelError) {
-	return corpAdminAdatperInstance.Add(userId, csId)
+func CreateCorporationAdministratorByAdapter(userId, csId string, version int) (string, CorporationManagerCreateOption, IModelError) {
+	return corpAdminAdatperInstance.Add(userId, csId, version)
 }
 
 // user

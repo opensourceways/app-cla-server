@@ -55,7 +55,8 @@ type CorpSigning struct {
 
 	AutoApproveEmployees bool // 企业超管开启后，员工签署自动通过，无需管理员审批
 
-	ApprovalStatus string // 审批状态: approved/rejected/pending; 空值兼容旧数据
+	ApprovalStatus string // 企业法人申请审批状态: pending/approved/rejected。
+	// 历史记录无此字段时为空，通过 Admin 非空兼容判断为 approved。
 }
 
 func (cs *CorpSigning) CorpName() dp.CorpName {
@@ -84,20 +85,40 @@ func (cs *CorpSigning) PrimaryEmailDomain() string {
 	return cs.Corp.PrimaryEmailDomain
 }
 
+func (cs *CorpSigning) IsApproved() bool {
+	return cs.ApprovalStatus == ApprovalStatusApproved ||
+		(cs.ApprovalStatus == "" && !cs.Admin.IsEmpty())
+}
+
+func (cs *CorpSigning) IsPending() bool {
+	return cs.ApprovalStatus == ApprovalStatusPending ||
+		(cs.ApprovalStatus == "" && cs.Admin.IsEmpty())
+}
+
+func (cs *CorpSigning) IsRejected() bool {
+	return cs.ApprovalStatus == ApprovalStatusRejected
+}
+
 func (cs *CorpSigning) CanRemove() error {
-	if !cs.Admin.IsEmpty() {
+	if cs.IsApproved() {
 		return NewDomainError(ErrorCodeCorpSigningCanNotDelete)
 	}
 
 	return nil
 }
 
-func (cs *CorpSigning) CanSetAdmin() error {
+// CanSetAdmin reports whether the corp admin can be set now.
+// A negative version skips the version-consistency check.
+func (cs *CorpSigning) CanSetAdmin(version int) error {
 	if !cs.HasPDF {
 		return NewNotFoundDomainError(ErrorCodeCorpPDFNotFound)
 	}
 
-	if !cs.Admin.IsEmpty() {
+	if version >= 0 && version != cs.Version {
+		return NewDomainError(ErrorCodeCorpSigningVersionMismatch)
+	}
+
+	if cs.IsApproved() {
 		return NewDomainError(ErrorCodeCorpAdminExists)
 	}
 
@@ -108,6 +129,7 @@ func (cs *CorpSigning) SetAdmin(adminId string) {
 	cs.Admin.Id = adminId
 	cs.Admin.Representative = cs.Rep
 	cs.Admin.Date = time.Now().Format("2006-01-02")
+	cs.ApprovalStatus = ApprovalStatusApproved
 }
 
 func (cs *CorpSigning) AddEmailDomain(email dp.EmailAddr) error {

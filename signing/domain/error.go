@@ -26,6 +26,7 @@ const (
 	ErrorCodeCorpSigningAlreadyApproved       = "corp_signing_already_approved"
 	ErrorCodeCorpSigningApprovalUnchanged     = "corp_signing_approval_unchanged"
 	ErrorCodeCorpSigningInvalidApprovalStatus = "corp_signing_invalid_approval_status"
+	ErrorCodeCorpSigningVersionMismatch       = "corp_signing_version_mismatch"
 
 	ErrorCodeCorpEmailDomainExists   = "corp_email_domain_exists"
 	ErrorCodeCorpEmailDomainNotMatch = "corp_email_domain_not_match"

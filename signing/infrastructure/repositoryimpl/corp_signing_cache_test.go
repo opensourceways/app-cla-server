@@ -76,9 +76,9 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess(t *testing.T) 
 	c := NewCachedCorpSigning(dao, cache)
 
 	cs := &domain.CorpSigning{
-		Id:              "abc123",
-		Link:            domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus:  domain.ApprovalStatusApproved,
+		Id:             "abc123",
+		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
+		ApprovalStatus: domain.ApprovalStatusApproved,
 	}
 
 	if err := c.UpdateApprovalStatus(cs); err != nil {
@@ -123,9 +123,9 @@ func TestCachedCorpSigningUpdateApprovalStatusNoInvalidateOnFailure(t *testing.T
 	c := NewCachedCorpSigning(dao, cache)
 
 	cs := &domain.CorpSigning{
-		Id:              "abc123",
-		Link:            domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus:  domain.ApprovalStatusRejected,
+		Id:             "abc123",
+		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
+		ApprovalStatus: domain.ApprovalStatusRejected,
 	}
 
 	if err := c.UpdateApprovalStatus(cs); err == nil {
@@ -165,9 +165,9 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateWithEmptyKeys(t *testing
 	c := NewCachedCorpSigning(dao, cache)
 
 	cs := &domain.CorpSigning{
-		Id:              "abc123",
-		Link:            domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus:  domain.ApprovalStatusPending,
+		Id:             "abc123",
+		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
+		ApprovalStatus: domain.ApprovalStatusPending,
 	}
 
 	if err := c.UpdateApprovalStatus(cs); err != nil {

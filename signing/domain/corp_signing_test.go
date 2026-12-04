@@ -62,24 +62,54 @@ func TestCorpSigningCanRemove(t *testing.T) {
 	if cs2.CanRemove() != nil {
 		t.Error("CanRemove should succeed when admin is empty")
 	}
+
+	cs3 := &CorpSigning{ApprovalStatus: ApprovalStatusApproved}
+	if cs3.CanRemove() == nil {
+		t.Error("CanRemove should fail when ApprovalStatus is approved")
+	}
+
+	cs4 := &CorpSigning{ApprovalStatus: ApprovalStatusApproved, Admin: Manager{Id: "admin1"}}
+	if cs4.CanRemove() == nil {
+		t.Error("CanRemove should fail when both approved and admin exist")
+	}
+
+	cs5 := &CorpSigning{ApprovalStatus: ApprovalStatusRejected}
+	if cs5.CanRemove() != nil {
+		t.Error("CanRemove should succeed when ApprovalStatus is rejected (not approved)")
+	}
 }
 
 func TestCorpSigningCanSetAdmin(t *testing.T) {
 	tests := []struct {
-		name    string
-		hasPDF  bool
-		adminId string
-		wantErr bool
+		name           string
+		hasPDF         bool
+		adminId        string
+		approvalStatus string
+		version        int
+		csVersion      int
+		wantErr        bool
 	}{
-		{"no PDF", false, "", true},
-		{"admin exists", true, "admin1", true},
-		{"can set", true, "", false},
+		{"no PDF", false, "", "", -1, 0, true},
+		{"admin exists", true, "admin1", "", -1, 0, true},
+		{"can set", true, "", "", -1, 0, false},
+		{"approved status blocks", true, "", ApprovalStatusApproved, -1, 0, true},
+		{"pending status allows", true, "", ApprovalStatusPending, -1, 0, false},
+		{"rejected status allows", true, "", ApprovalStatusRejected, -1, 0, false},
+		{"approved with admin blocks", true, "admin1", ApprovalStatusApproved, -1, 0, true},
+		{"version mismatch", true, "", ApprovalStatusPending, 1, 2, true},
+		{"version match allows", true, "", ApprovalStatusPending, 2, 2, false},
+		{"version zero matches zero", true, "", ApprovalStatusPending, 0, 0, false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cs := &CorpSigning{HasPDF: tt.hasPDF, Admin: Manager{Id: tt.adminId}}
-			err := cs.CanSetAdmin()
+			cs := &CorpSigning{
+				HasPDF:         tt.hasPDF,
+				Admin:          Manager{Id: tt.adminId},
+				ApprovalStatus: tt.approvalStatus,
+				Version:        tt.csVersion,
+			}
+			err := cs.CanSetAdmin(tt.version)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CanSetAdmin() err=%v, wantErr=%v", err, tt.wantErr)
 			}
@@ -105,6 +135,81 @@ func TestCorpSigningSetAdmin(t *testing.T) {
 	}
 	if cs.Admin.Date == "" {
 		t.Error("Admin.Date should be set after SetAdmin")
+	}
+	if cs.ApprovalStatus != ApprovalStatusApproved {
+		t.Error("ApprovalStatus should be approved after SetAdmin")
+	}
+}
+
+func TestIsApproved(t *testing.T) {
+	tests := []struct {
+		name           string
+		approvalStatus string
+		adminId        string
+		want           bool
+	}{
+		{"pending, no admin", ApprovalStatusPending, "", false},
+		{"approved, no admin", ApprovalStatusApproved, "", true},
+		{"rejected, no admin", ApprovalStatusRejected, "", false},
+		{"empty status, no admin (historical)", "", "", false},
+		{"empty status, has admin (historical compat)", "", "admin1", true},
+		{"approved, has admin", ApprovalStatusApproved, "admin1", true},
+		{"pending, has admin (edge)", ApprovalStatusPending, "admin1", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.approvalStatus, Admin: Manager{Id: tt.adminId}}
+			if got := cs.IsApproved(); got != tt.want {
+				t.Errorf("IsApproved() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsPending(t *testing.T) {
+	tests := []struct {
+		name           string
+		approvalStatus string
+		adminId        string
+		want           bool
+	}{
+		{"pending, no admin", ApprovalStatusPending, "", true},
+		{"approved, no admin", ApprovalStatusApproved, "", false},
+		{"rejected, no admin", ApprovalStatusRejected, "", false},
+		{"empty status, no admin (historical)", "", "", true},
+		{"empty status, has admin (historical compat)", "", "admin1", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.approvalStatus, Admin: Manager{Id: tt.adminId}}
+			if got := cs.IsPending(); got != tt.want {
+				t.Errorf("IsPending() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsRejected(t *testing.T) {
+	tests := []struct {
+		name           string
+		approvalStatus string
+		want           bool
+	}{
+		{"pending", ApprovalStatusPending, false},
+		{"approved", ApprovalStatusApproved, false},
+		{"rejected", ApprovalStatusRejected, true},
+		{"empty (historical)", "", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.approvalStatus}
+			if got := cs.IsRejected(); got != tt.want {
+				t.Errorf("IsRejected() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -271,8 +376,9 @@ func TestOverwriteApplication(t *testing.T) {
 	email := dp.CreateEmailAddr(testRepEmailAddr)
 	oldDate := "2024-01-01"
 	cs := CorpSigning{
-		Id:   "cs1",
-		Date: oldDate,
+		Id:             "cs1",
+		Date:           oldDate,
+		ApprovalStatus: ApprovalStatusApproved,
 		Link: LinkInfo{
 			Id:      "link1",
 			CLAInfo: CLAInfo{CLAId: "cla-old", Language: dp.CreateLanguage("zh")},
@@ -311,6 +417,7 @@ func TestOverwriteApplication(t *testing.T) {
 		{"Link.Language overwritten", cs.Link.Language.Language() == "en"},
 		{"Date refreshed", cs.Date != oldDate},
 		{"HasPDF cleared", !cs.HasPDF},
+		{"ApprovalStatus reset to pending", cs.ApprovalStatus == ApprovalStatusPending},
 		{"Corp.PrimaryEmailDomain set", cs.Corp.PrimaryEmailDomain == testEmailDomain},
 	}
 

@@ -69,6 +69,7 @@ const (
 const (
 	ErrCorpSigningAlreadyApproved   ModelErrCode = "corp_signing_already_approved"
 	ErrCorpSigningApprovalUnchanged ModelErrCode = "corp_signing_approval_unchanged"
+	ErrCorpSigningVersionMismatch   ModelErrCode = "corp_signing_version_mismatch"
 )
 
 type IModelError interface {

@@ -222,12 +222,12 @@ func (s *corpSigningService) List(userId, linkId string) ([]CorpSigningDTO, erro
 	}
 
 	dtos := make([]CorpSigningDTO, len(v))
-
 	for i := range v {
 		item := &v[i]
 
 		dtos[i] = CorpSigningDTO{
 			Id:             item.Id,
+			Version:        item.Version,
 			Date:           item.Date,
 			Language:       item.Link.Language.Language(),
 			CorpName:       item.Corp.Name.CorpName(),
@@ -255,12 +255,12 @@ func (s *corpSigningService) ListPage(userId, linkId string, page, pageSize int,
 	}
 
 	dtos := make([]CorpSigningDTO, len(v.Data))
-
 	for i := range v.Data {
 		item := &v.Data[i]
 
 		dtos[i] = CorpSigningDTO{
 			Id:             item.Id,
+			Version:        item.Version,
 			Date:           item.Date,
 			Language:       item.Link.Language.Language(),
 			CorpName:       item.Corp.Name.CorpName(),

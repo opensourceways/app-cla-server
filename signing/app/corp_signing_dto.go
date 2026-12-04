@@ -39,6 +39,7 @@ type CorpSigningPageDTO struct {
 
 type CorpSigningDTO struct {
 	Id             string `json:"id"`
+	Version        int    `json:"version"`
 	Date           string `json:"date"`
 	Language       string `json:"cla_language"`
 	CorpName       string `json:"corporation_name"`

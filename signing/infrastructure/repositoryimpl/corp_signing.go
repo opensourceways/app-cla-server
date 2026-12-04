@@ -173,6 +173,7 @@ func (impl *corpSigning) FindAll(linkId string) ([]repository.CorpSigningSummary
 		fieldCLANotify:      1,
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
+		fieldVersion:        1,
 	}
 
 	var dos []corpSigningDO
@@ -211,6 +212,7 @@ func (impl *corpSigning) FindAllWithPagination(linkId string, offset, limit int)
 		fieldCLANotify:      1,
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
+		fieldVersion:        1,
 	}
 
 	var dos []corpSigningDO
@@ -280,6 +282,7 @@ func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, admin
 		fieldCLANotify:      1,
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
+		fieldVersion:        1,
 	}
 
 	pipeline := bson.A{

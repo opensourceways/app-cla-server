@@ -107,9 +107,15 @@ func (cs *CorpSigning) CanRemove() error {
 	return nil
 }
 
-func (cs *CorpSigning) CanSetAdmin() error {
+// CanSetAdmin reports whether the corp admin can be set now.
+// A negative version skips the version-consistency check.
+func (cs *CorpSigning) CanSetAdmin(version int) error {
 	if !cs.HasPDF {
 		return NewNotFoundDomainError(ErrorCodeCorpPDFNotFound)
+	}
+
+	if version >= 0 && version != cs.Version {
+		return NewDomainError(ErrorCodeCorpSigningVersionMismatch)
 	}
 
 	if cs.IsApproved() {

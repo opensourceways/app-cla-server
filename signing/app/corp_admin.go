@@ -36,18 +36,13 @@ func (s *corpAdminService) Add(userId, csId string, version int) (linkId string,
 		return
 	}
 
-	if version >= 0 && version != cs.Version {
-		err = domain.NewDomainError(domain.ErrorCodeCorpSigningVersionMismatch)
-		return
-	}
-
 	linkId = cs.Link.Id
 
 	if _, err = checkIfCommunityManager(userId, linkId, s.linkRepo); err != nil {
 		return
 	}
 
-	if err = cs.CanSetAdmin(); err != nil {
+	if err = cs.CanSetAdmin(version); err != nil {
 		return
 	}
 

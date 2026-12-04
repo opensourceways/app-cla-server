@@ -130,6 +130,32 @@ func TestCorpAdminAddVersionMismatchReturnsError(t *testing.T) {
 	}
 }
 
+func TestCorpAdminAddWrongUserWithStaleVersionReturnsPermissionError(t *testing.T) {
+	repo := &fakeCorpAdminRepo{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{
+			findFn: func(index string) (domain.CorpSigning, error) {
+				return corpAdminPendingCS(), nil
+			},
+		},
+	}
+	linkRepo := &fakeLinkRepo{}
+	userSvc := &fakeCorpAdminUserService{}
+
+	s := newCorpAdminService(repo, linkRepo, userSvc)
+
+	_, _, err := s.Add("wrong-user", "cs1", 2)
+	if err == nil {
+		t.Fatal("Add with wrong user and stale version: expected error, got nil")
+	}
+	if !domain.IsErrorOf(err, domain.ErrorCodeNoPermission) {
+		t.Errorf("permission check must run before version check, expected %q, got %v",
+			domain.ErrorCodeNoPermission, err)
+	}
+	if repo.addAdminCalls != 0 {
+		t.Errorf("AddAdmin should not be called, got %d calls", repo.addAdminCalls)
+	}
+}
+
 func TestCorpAdminAddVersionNegativeSkipsCheck(t *testing.T) {
 	repo := &fakeCorpAdminRepo{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{

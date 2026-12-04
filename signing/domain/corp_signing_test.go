@@ -85,15 +85,20 @@ func TestCorpSigningCanSetAdmin(t *testing.T) {
 		hasPDF         bool
 		adminId        string
 		approvalStatus string
+		version        int
+		csVersion      int
 		wantErr        bool
 	}{
-		{"no PDF", false, "", "", true},
-		{"admin exists", true, "admin1", "", true},
-		{"can set", true, "", "", false},
-		{"approved status blocks", true, "", ApprovalStatusApproved, true},
-		{"pending status allows", true, "", ApprovalStatusPending, false},
-		{"rejected status allows", true, "", ApprovalStatusRejected, false},
-		{"approved with admin blocks", true, "admin1", ApprovalStatusApproved, true},
+		{"no PDF", false, "", "", -1, 0, true},
+		{"admin exists", true, "admin1", "", -1, 0, true},
+		{"can set", true, "", "", -1, 0, false},
+		{"approved status blocks", true, "", ApprovalStatusApproved, -1, 0, true},
+		{"pending status allows", true, "", ApprovalStatusPending, -1, 0, false},
+		{"rejected status allows", true, "", ApprovalStatusRejected, -1, 0, false},
+		{"approved with admin blocks", true, "admin1", ApprovalStatusApproved, -1, 0, true},
+		{"version mismatch", true, "", ApprovalStatusPending, 1, 2, true},
+		{"version match allows", true, "", ApprovalStatusPending, 2, 2, false},
+		{"version zero matches zero", true, "", ApprovalStatusPending, 0, 0, false},
 	}
 
 	for _, tt := range tests {
@@ -102,8 +107,9 @@ func TestCorpSigningCanSetAdmin(t *testing.T) {
 				HasPDF:         tt.hasPDF,
 				Admin:          Manager{Id: tt.adminId},
 				ApprovalStatus: tt.approvalStatus,
+				Version:        tt.csVersion,
 			}
-			err := cs.CanSetAdmin()
+			err := cs.CanSetAdmin(tt.version)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CanSetAdmin() err=%v, wantErr=%v", err, tt.wantErr)
 			}

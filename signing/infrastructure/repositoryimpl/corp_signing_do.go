@@ -115,10 +115,11 @@ func (do *corpSigningDO) index() string {
 
 func (do *corpSigningDO) toCorpSigningSummary() repository.CorpSigningSummary {
 	return repository.CorpSigningSummary{
-		Id:   do.index(),
-		Rep:  do.Rep.toRep(),
-		Date: do.Date,
-		Corp: do.Corp.toCorp(),
+		Id:      do.index(),
+		Version: do.Version,
+		Rep:     do.Rep.toRep(),
+		Date:    do.Date,
+		Corp:    do.Corp.toCorp(),
 		Link: domain.LinkInfo{
 			Id: do.LinkId,
 			CLAInfo: domain.CLAInfo{

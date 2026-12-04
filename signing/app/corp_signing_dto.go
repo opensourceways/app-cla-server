@@ -16,11 +16,12 @@ type CmdToSignCorpCLA struct {
 
 func (cmd *CmdToSignCorpCLA) toCorpSigning() domain.CorpSigning {
 	return domain.CorpSigning{
-		Date:    util.Date(),
-		Link:    cmd.Link,
-		Rep:     cmd.Rep,
-		Corp:    domain.NewCorporation(cmd.CorpName, cmd.Rep.EmailAddr),
-		AllInfo: cmd.AllSingingInfo,
+		Date:           util.Date(),
+		Link:           cmd.Link,
+		Rep:            cmd.Rep,
+		Corp:           domain.NewCorporation(cmd.CorpName, cmd.Rep.EmailAddr),
+		AllInfo:        cmd.AllSingingInfo,
+		ApprovalStatus: domain.ApprovalStatusPending,
 	}
 }
 
@@ -38,6 +39,7 @@ type CorpSigningPageDTO struct {
 
 type CorpSigningDTO struct {
 	Id             string `json:"id"`
+	Version        int    `json:"version"`
 	Date           string `json:"date"`
 	Language       string `json:"cla_language"`
 	CorpName       string `json:"corporation_name"`

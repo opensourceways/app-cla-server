@@ -2,15 +2,20 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"time"
+
+	"github.com/opensourceways/obs-sdk/go/log"
 
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/claservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
+	"github.com/opensourceways/app-cla-server/signing/domain/emailservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain/userservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/vcservice"
+	"github.com/opensourceways/app-cla-server/util"
 )
 
 func NewCorpSigningService(
@@ -81,7 +86,7 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return err
 	}
 
-	if !existing.Admin.IsEmpty() {
+	if !existing.IsPending() {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 	}
 
@@ -96,9 +101,66 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
 	}
 
+	oldCorpName := existing.Corp.Name.CorpName()
+
 	existing.OverwriteApplication(cmd.CorpName, cmd.Rep, cmd.AllSingingInfo, cmd.Link)
 
-	return s.repo.UpdateApplication(&existing)
+	log.Info("[audit] corp_signing_overwrite",
+		"link_id", cmd.Link.Id,
+		"corp_signing_id", existing.Id,
+		"old_corp_name", oldCorpName,
+		"new_corp_name", cmd.CorpName.CorpName(),
+		"rep_email", util.MaskEmail(cmd.Rep.EmailAddr.EmailAddr()),
+	)
+
+	if err := s.repo.UpdateApplication(&existing); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			if latest, e := s.repo.Find(existing.Id); e == nil && !latest.IsPending() {
+				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+			}
+		}
+		return err
+	}
+
+	s.notifyOverwriteToCommunityAdmin(&existing, oldCorpName, cmd.CorpName.CorpName())
+	return nil
+}
+
+func (s *corpSigningService) notifyOverwriteToCommunityAdmin(cs *domain.CorpSigning, oldCorpName, newCorpName string) {
+	if s.linkRepo == nil {
+		return
+	}
+
+	link, err := s.linkRepo.Find(cs.Link.Id)
+	if err != nil {
+		log.Error("failed to find link for overwrite notification",
+			"link_id", cs.Link.Id, "error", err)
+		return
+	}
+
+	msg := emailservice.EmailMessage{
+		From:    link.Email.Addr.EmailAddr(),
+		To:      []string{link.Email.Addr.EmailAddr()},
+		Subject: "Corporation signing application has been updated",
+	}
+	fmt.Fprintf(&msg.Content,
+		"The corporation signing application (ID: %s) of \"%s\" has been updated by the applicant. "+
+			"Old company name: %s, New company name: %s. "+
+			"Please review the updated application at your earliest convenience.",
+		cs.Id, link.Org.Alias, oldCorpName, newCorpName,
+	)
+
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("panic in overwrite notification email", "error", r)
+			}
+		}()
+		if err := emailservice.SendEmail(link.Email.Platform, &msg); err != nil {
+			log.Error("failed to send overwrite notification email",
+				"link_id", cs.Link.Id, "error", err)
+		}
+	}()
 }
 
 func (s *corpSigningService) Remove(userId, csId string) error {
@@ -160,12 +222,12 @@ func (s *corpSigningService) List(userId, linkId string) ([]CorpSigningDTO, erro
 	}
 
 	dtos := make([]CorpSigningDTO, len(v))
-
 	for i := range v {
 		item := &v[i]
 
 		dtos[i] = CorpSigningDTO{
 			Id:             item.Id,
+			Version:        item.Version,
 			Date:           item.Date,
 			Language:       item.Link.Language.Language(),
 			CorpName:       item.Corp.Name.CorpName(),
@@ -193,12 +255,12 @@ func (s *corpSigningService) ListPage(userId, linkId string, page, pageSize int,
 	}
 
 	dtos := make([]CorpSigningDTO, len(v.Data))
-
 	for i := range v.Data {
 		item := &v.Data[i]
 
 		dtos[i] = CorpSigningDTO{
 			Id:             item.Id,
+			Version:        item.Version,
 			Date:           item.Date,
 			Language:       item.Link.Language.Language(),
 			CorpName:       item.Corp.Name.CorpName(),

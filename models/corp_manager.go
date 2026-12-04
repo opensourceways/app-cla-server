@@ -68,3 +68,7 @@ type CorporationManagerListResult struct {
 	Email string `json:"email"`
 	Role  string `json:"role"`
 }
+
+type CorpAdminAddOption struct {
+	Version *int `json:"version"`
+}

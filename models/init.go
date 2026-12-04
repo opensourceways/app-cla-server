@@ -66,7 +66,7 @@ func RegisterIndividualSigningAdapter(a individualSigningAdapter) {
 
 // corpAdminAdatper
 type corpAdminAdatper interface {
-	Add(userId, csId string) (string, CorporationManagerCreateOption, IModelError)
+	Add(userId, csId string, version int) (string, CorporationManagerCreateOption, IModelError)
 }
 
 func RegisterCorpAdminAdatper(a corpAdminAdatper) {

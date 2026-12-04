@@ -7,6 +7,7 @@ import (
 
 type CorpSigningSummary struct {
 	Id             string
+	Version        int
 	Date           string
 	HasPDF         bool
 	CLANotify      string

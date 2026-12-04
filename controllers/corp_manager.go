@@ -64,7 +64,15 @@ func (ctl *CorporationManagerController) AddCorpAdmin() {
 		return
 	}
 
-	linkId, added, merr := models.CreateCorporationAdministratorByAdapter(pl.UserId, csId)
+	var opt models.CorpAdminAddOption
+	_ = ctl.fetchInputPayload(&opt)
+
+	version := -1
+	if opt.Version != nil {
+		version = *opt.Version
+	}
+
+	linkId, added, merr := models.CreateCorporationAdministratorByAdapter(pl.UserId, csId, version)
 	if merr != nil {
 		if merr.IsErrorOf(models.ErrNoLinkOrManagerExists) {
 			ctl.sendFailedResponse(400, errCorpManagerExists, merr, action)

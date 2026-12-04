@@ -81,19 +81,28 @@ func TestCorpSigningCanRemove(t *testing.T) {
 
 func TestCorpSigningCanSetAdmin(t *testing.T) {
 	tests := []struct {
-		name    string
-		hasPDF  bool
-		adminId string
-		wantErr bool
+		name           string
+		hasPDF         bool
+		adminId        string
+		approvalStatus string
+		wantErr        bool
 	}{
-		{"no PDF", false, "", true},
-		{"admin exists", true, "admin1", true},
-		{"can set", true, "", false},
+		{"no PDF", false, "", "", true},
+		{"admin exists", true, "admin1", "", true},
+		{"can set", true, "", "", false},
+		{"approved status blocks", true, "", ApprovalStatusApproved, true},
+		{"pending status allows", true, "", ApprovalStatusPending, false},
+		{"rejected status allows", true, "", ApprovalStatusRejected, false},
+		{"approved with admin blocks", true, "admin1", ApprovalStatusApproved, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cs := &CorpSigning{HasPDF: tt.hasPDF, Admin: Manager{Id: tt.adminId}}
+			cs := &CorpSigning{
+				HasPDF:         tt.hasPDF,
+				Admin:          Manager{Id: tt.adminId},
+				ApprovalStatus: tt.approvalStatus,
+			}
 			err := cs.CanSetAdmin()
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CanSetAdmin() err=%v, wantErr=%v", err, tt.wantErr)

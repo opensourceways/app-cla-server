@@ -174,6 +174,7 @@ func (impl *corpSigning) FindAll(linkId string) ([]repository.CorpSigningSummary
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
 		fieldVersion:        1,
+		fieldApprovalStatus: 1,
 	}
 
 	var dos []corpSigningDO
@@ -213,6 +214,7 @@ func (impl *corpSigning) FindAllWithPagination(linkId string, offset, limit int)
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
 		fieldVersion:        1,
+		fieldApprovalStatus: 1,
 	}
 
 	var dos []corpSigningDO
@@ -283,6 +285,7 @@ func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, admin
 		fieldClaNotifyCount: 1,
 		fieldClaNotifyTime:  1,
 		fieldVersion:        1,
+		fieldApprovalStatus: 1,
 	}
 
 	pipeline := bson.A{
@@ -407,6 +410,17 @@ func (impl *corpSigning) UpdateAutoApprove(cs *domain.CorpSigning) error {
 
 	return impl.dao.UpdateDocsWithoutVersion(filter, bson.M{
 		fieldAutoApprove: cs.AutoApproveEmployees,
+	})
+}
+
+func (impl *corpSigning) UpdateApprovalStatus(cs *domain.CorpSigning) error {
+	filter, err := impl.toCorpSigningIndex(cs.Id)
+	if err != nil {
+		return err
+	}
+
+	return impl.dao.UpdateDocsWithoutVersion(filter, bson.M{
+		fieldApprovalStatus: cs.ApprovalStatus,
 	})
 }
 

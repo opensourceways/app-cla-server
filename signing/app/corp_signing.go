@@ -50,6 +50,7 @@ type CorpSigningService interface {
 	FindPendingAgreements(userId, linkId string) ([]CorpSigningPendingDTO, error)
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
+	UpdateApprovalStatus(userId, csId, status string) error
 }
 
 type corpSigningService struct {
@@ -236,6 +237,7 @@ func (s *corpSigningService) List(userId, linkId string) ([]CorpSigningDTO, erro
 			HasAdminAdded:  !item.Admin.IsEmpty(),
 			HasPDFUploaded: item.HasPDF,
 			AdminAddedDate: item.Admin.Date,
+			ApprovalStatus: resolveApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
 		}
 	}
 
@@ -269,6 +271,7 @@ func (s *corpSigningService) ListPage(userId, linkId string, page, pageSize int,
 			HasAdminAdded:  !item.Admin.IsEmpty(),
 			HasPDFUploaded: item.HasPDF,
 			AdminAddedDate: item.Admin.Date,
+			ApprovalStatus: resolveApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
 		}
 	}
 	pageData.Data = dtos
@@ -424,4 +427,34 @@ func (s *corpSigningService) UpdateAutoApproval(signingId string, enabled bool) 
 	cs.SetAutoApprove(enabled)
 
 	return s.repo.UpdateAutoApprove(&cs)
+}
+
+func (s *corpSigningService) UpdateApprovalStatus(userId, csId, status string) error {
+	cs, err := s.repo.Find(csId)
+	if err != nil {
+		if commonRepo.IsErrorResourceNotFound(err) {
+			err = domain.NewNotFoundDomainError(domain.ErrorCodeCorpSigningNotFound)
+		}
+		return err
+	}
+
+	if _, err := checkIfCommunityManager(userId, cs.Link.Id, s.linkRepo); err != nil {
+		return err
+	}
+
+	if err := cs.SetApprovalStatus(status); err != nil {
+		return err
+	}
+
+	return s.repo.UpdateApprovalStatus(&cs)
+}
+
+func resolveApprovalStatus(status string, adminIsEmpty bool) string {
+	if status != "" {
+		return status
+	}
+	if !adminIsEmpty {
+		return domain.ApprovalStatusApproved
+	}
+	return domain.ApprovalStatusPending
 }

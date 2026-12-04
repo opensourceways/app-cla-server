@@ -316,6 +316,36 @@ func (cs *CorpSigning) SetAutoApprove(enabled bool) {
 	cs.AutoApproveEmployees = enabled
 }
 
+// ResolveApprovalStatus returns the effective approval status. For old data
+// where ApprovalStatus is empty, it is inferred from the Admin field:
+// admin present  → approved; admin absent → pending.
+func (cs *CorpSigning) ResolveApprovalStatus() string {
+	if cs.ApprovalStatus != "" {
+		return cs.ApprovalStatus
+	}
+	if !cs.Admin.IsEmpty() {
+		return ApprovalStatusApproved
+	}
+	return ApprovalStatusPending
+}
+
+// SetApprovalStatus validates and sets the approval status. It rejects
+// unknown values and no-op transitions.
+func (cs *CorpSigning) SetApprovalStatus(status string) error {
+	switch status {
+	case ApprovalStatusApproved, ApprovalStatusRejected, ApprovalStatusPending:
+	default:
+		return NewDomainError(ErrorCodeCorpSigningInvalidApprovalStatus)
+	}
+
+	if cs.ApprovalStatus == status {
+		return NewDomainError(ErrorCodeCorpSigningApprovalUnchanged)
+	}
+
+	cs.ApprovalStatus = status
+	return nil
+}
+
 func (cs *CorpSigning) SetLatestClaId(latestClaId string) error {
 	if cs.HasSignedCLA(latestClaId) {
 		return NewDomainError(ErrorCodeCorpSigningCLAIsLatest)

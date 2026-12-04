@@ -132,6 +132,7 @@ func (do *corpSigningDO) toCorpSigningSummary() repository.CorpSigningSummary {
 		CLANotify:      do.ClaNotify,
 		ClaNotifyCount: do.ClaNotifyCount,
 		ClaNotifyTime:  do.ClaNotifyTime,
+		ApprovalStatus: do.ApprovalStatus,
 	}
 }
 

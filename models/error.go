@@ -58,13 +58,18 @@ const (
 	ErrLinkIsUsed              ModelErrCode = "link_is_used"
 	ErrNoPermission            ModelErrCode = "no_permission"
 	ErrCLAIsLatest             ModelErrCode = "cla_is_latest"
+	ErrCLANotCorp              ModelErrCode = "cla_not_corp"
+	ErrGenTemplatePDFFailed    ModelErrCode = "gen_template_pdf_failed"
+	ErrGenDiffFailed           ModelErrCode = "gen_diff_failed"
+	ErrNotAllowedCLAPDFSource  ModelErrCode = "not_allowed_cla_pdf_source"
 	ErrAutoApprovalUnchanged   ModelErrCode = "auto_approval_unchanged"
 	ErrAutoApprovalNoManager   ModelErrCode = "auto_approval_no_manager"
 )
 
 const (
-	ErrCorpSigningAlreadyApproved ModelErrCode = "corp_signing_already_approved"
-	ErrCorpSigningVersionMismatch ModelErrCode = "corp_signing_version_mismatch"
+	ErrCorpSigningAlreadyApproved   ModelErrCode = "corp_signing_already_approved"
+	ErrCorpSigningApprovalUnchanged ModelErrCode = "corp_signing_approval_unchanged"
+	ErrCorpSigningVersionMismatch   ModelErrCode = "corp_signing_version_mismatch"
 )
 
 type IModelError interface {

@@ -165,6 +165,7 @@ func (adapter *corpSigningAdatper) List(userId, linkId string) (
 			AdminAdded:     item.HasAdminAdded,
 			PDFUploaded:    item.HasPDFUploaded,
 			AdminAddedDate: item.AdminAddedDate,
+			ApprovalStatus: item.ApprovalStatus,
 		}
 	}
 
@@ -201,6 +202,7 @@ func (adapter *corpSigningAdatper) ListPage(userId, linkId string, page, pageSiz
 			AdminAdded:     item.HasAdminAdded,
 			PDFUploaded:    item.HasPDFUploaded,
 			AdminAddedDate: item.AdminAddedDate,
+			ApprovalStatus: item.ApprovalStatus,
 		}
 	}
 	pageData.Total = v.Total
@@ -257,6 +259,14 @@ func (adapter *corpSigningAdatper) GetAutoApproval(csId string) (bool, models.IM
 
 func (adapter *corpSigningAdatper) UpdateAutoApproval(csId string, enabled bool) models.IModelError {
 	if err := adapter.s.UpdateAutoApproval(csId, enabled); err != nil {
+		return toModelError(err)
+	}
+
+	return nil
+}
+
+func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId, status string) models.IModelError {
+	if err := adapter.s.UpdateApprovalStatus(userId, csId, status); err != nil {
 		return toModelError(err)
 	}
 

@@ -102,6 +102,7 @@ type fakeDAO struct {
 
 	getDocsFn                  func(filter, project bson.M, result interface{}) error
 	updateDocsWithoutVersionFn func(filter, doc bson.M) error
+	docIdFilterFn              func(s string) (bson.M, error)
 }
 
 func (f *fakeDAO) GetDocs(filter, project bson.M, result interface{}) error {
@@ -110,6 +111,10 @@ func (f *fakeDAO) GetDocs(filter, project bson.M, result interface{}) error {
 
 func (f *fakeDAO) UpdateDocsWithoutVersion(filter, doc bson.M) error {
 	return f.updateDocsWithoutVersionFn(filter, doc)
+}
+
+func (f *fakeDAO) DocIdFilter(s string) (bson.M, error) {
+	return f.docIdFilterFn(s)
 }
 
 func TestIndividualSigningFindByDomains(t *testing.T) {

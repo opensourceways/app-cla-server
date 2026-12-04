@@ -3,7 +3,7 @@ package util
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"time"
 )
@@ -38,7 +38,7 @@ func (hc *HttpClient) ForwardTo(req *http.Request, jsonResp interface{}) (status
 		statusCode = code
 
 		var rb []byte
-		if rb, err = ioutil.ReadAll(resp.Body); err == nil {
+		if rb, err = io.ReadAll(resp.Body); err == nil {
 			err = fmt.Errorf("response has status:%s and body:%q", resp.Status, rb)
 		}
 

@@ -53,6 +53,7 @@ type CorporationSigningSummary struct {
 	AdminAdded     bool   `json:"admin_added"`
 	PDFUploaded    bool   `json:"pdf_uploaded"`
 	AdminAddedDate string `json:"admin_added_date"`
+	ApprovalStatus string `json:"approval_status"`
 }
 
 type CorporationSigningBasicInfo struct {
@@ -92,6 +93,15 @@ func FindPendingAgreements(userId, linkId string) ([]CorporationSigningPendingIt
 // preference of a corporation signing.
 type CorpAutoApprovalOption struct {
 	Enabled bool `json:"enabled"`
+}
+
+// CorpApprovalOption is the request body for approving or rejecting a corp signing.
+type CorpApprovalOption struct {
+	Status string `json:"status"`
+}
+
+func UpdateCorpApprovalStatus(userId, csId string, opt *CorpApprovalOption) IModelError {
+	return corpSigningAdapterInstance.UpdateApprovalStatus(userId, csId, opt.Status)
 }
 
 // ExportCorpSigningCSV exports the corp signing list as CSV bytes.

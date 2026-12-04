@@ -1,12 +1,11 @@
 package util
 
 import (
-	"io/ioutil"
 	"os"
 )
 
 func WriteToTempFile(dir, name string, data []byte) (string, error) {
-	f, err := ioutil.TempFile(dir, name)
+	f, err := os.CreateTemp(dir, name)
 	if err != nil {
 		return "", err
 	}

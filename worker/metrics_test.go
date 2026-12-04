@@ -340,6 +340,17 @@ func (f *fakePDFGenerator) GenPDFForCorporationSigning(
 	return f.filePath, nil
 }
 
+func (f *fakePDFGenerator) GenCLATemplatePDF(
+	linkID, claFile, claLang string,
+	claFields []models.CLAField,
+) (string, error) {
+	f.calls++
+	if f.err != nil {
+		return "", f.err
+	}
+	return f.filePath, nil
+}
+
 func setPDFGenerator(g pdf.IPDFGenerator) func() {
 	prev := pdfGenerator
 	pdfGenerator = g

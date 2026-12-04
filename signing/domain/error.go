@@ -24,6 +24,8 @@ const (
 	ErrorCodeCorpSigningAutoApprovalUnchanged = "corp_signing_auto_approval_unchanged"
 	ErrorCodeCorpSigningAutoApprovalNoManager = "corp_signing_auto_approval_no_manager"
 	ErrorCodeCorpSigningAlreadyApproved       = "corp_signing_already_approved"
+	ErrorCodeCorpSigningApprovalUnchanged     = "corp_signing_approval_unchanged"
+	ErrorCodeCorpSigningInvalidApprovalStatus = "corp_signing_invalid_approval_status"
 	ErrorCodeCorpSigningVersionMismatch       = "corp_signing_version_mismatch"
 
 	ErrorCodeCorpEmailDomainExists   = "corp_email_domain_exists"
@@ -61,6 +63,7 @@ const (
 	ErrorCodeCLAExists       = "cla_exists"
 	ErrorCodeCLANotExists    = "cla_not_exists"
 	ErrorCodeCLACanNotRemove = "cla_can_not_remove"
+	ErrorCodeCLANotCorp      = "cla_not_corp"
 
 	ErrorCodeLinkExists       = "link_exists"
 	ErrorCodeLinkNotExists    = "link_not_exists"

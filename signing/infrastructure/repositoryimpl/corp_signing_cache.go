@@ -56,6 +56,8 @@ type cachedCorpSigningSummary struct {
 	// Notify
 	ClaNotifyCount int   `json:"cla_notify_count"`
 	ClaNotifyTime  int64 `json:"cla_notify_time"`
+	// Approval
+	ApprovalStatus string `json:"approval_status"`
 }
 
 func toCache(p repository.CorpSigningSummaryPage) cachedCorpSigningPage {
@@ -87,6 +89,7 @@ func toCache(p repository.CorpSigningSummaryPage) cachedCorpSigningPage {
 			AdminDate:          s.Admin.Date,
 			ClaNotifyCount:     s.ClaNotifyCount,
 			ClaNotifyTime:      s.ClaNotifyTime,
+			ApprovalStatus:     s.ApprovalStatus,
 		}
 	}
 	return cachedCorpSigningPage{Total: p.Total, Data: items}
@@ -103,6 +106,7 @@ func fromCache(c cachedCorpSigningPage) repository.CorpSigningSummaryPage {
 			CLANotify:      s.CLANotify,
 			ClaNotifyCount: s.ClaNotifyCount,
 			ClaNotifyTime:  s.ClaNotifyTime,
+			ApprovalStatus: s.ApprovalStatus,
 			Link: domain.LinkInfo{
 				Id: s.LinkId,
 				CLAInfo: domain.CLAInfo{
@@ -460,6 +464,14 @@ func (c *cachedCorpSigning) UpdateCLANotify(summary *repository.CorpSigningSumma
 
 func (c *cachedCorpSigning) UpdateAutoApprove(cs *domain.CorpSigning) error {
 	return c.repo.UpdateAutoApprove(cs)
+}
+
+func (c *cachedCorpSigning) UpdateApprovalStatus(cs *domain.CorpSigning) error {
+	err := c.repo.UpdateApprovalStatus(cs)
+	if err == nil {
+		go c.invalidateLink(cs.Link.Id)
+	}
+	return err
 }
 
 func (c *cachedCorpSigning) ListTriggered() ([]TriggeredCorp, error) {

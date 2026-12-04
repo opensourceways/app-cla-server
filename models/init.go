@@ -32,6 +32,7 @@ type corpSigningAdapter interface {
 	FindPendingAgreements(userId, linkId string) ([]CorporationSigningPendingItem, IModelError)
 	GetAutoApproval(csId string) (bool, IModelError)
 	UpdateAutoApproval(csId string, enabled bool) IModelError
+	UpdateApprovalStatus(userId, csId, status string) IModelError
 }
 
 func RegisterCorpSigningAdapter(a corpSigningAdapter) {
@@ -147,6 +148,8 @@ type claAdapter interface {
 	Remove(userId, linkId, claId string) IModelError
 	CLALocalFilePath(linkId, claId string) string
 	List(userId, linkId string) (CLAOfLink, IModelError)
+	CorpCLATemplatePDF(userId, linkId, claId string) (string, IModelError)
+	DiffPreview(userId, linkId string, opt *CLADiffPreviewOpt) (CLADiffPreviewResult, IModelError)
 }
 
 func RegisterCLAAdapter(a claAdapter) {

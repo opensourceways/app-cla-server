@@ -265,8 +265,8 @@ func (adapter *corpSigningAdatper) UpdateAutoApproval(csId string, enabled bool)
 	return nil
 }
 
-func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId, status string) models.IModelError {
-	if err := adapter.s.UpdateApprovalStatus(userId, csId, status); err != nil {
+func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, version int, status string) models.IModelError {
+	if err := adapter.s.UpdateApprovalStatus(userId, csId, version, status); err != nil {
 		return toModelError(err)
 	}
 

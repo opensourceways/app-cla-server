@@ -562,13 +562,16 @@ func (ctl *CorporationSigningController) UpdateApprovalStatus() {
 		return
 	}
 
-	status, fr := parseCorpApprovalOption(ctl.Ctx.Input.RequestBody)
+	status, version, fr := parseCorpApprovalOption(ctl.Ctx.Input.RequestBody)
 	if fr != nil {
 		ctl.sendFailedResultAsResp(fr, action)
 		return
 	}
 
 	opt := models.CorpApprovalOption{Status: status}
+	if version >= 0 {
+		opt.Version = &version
+	}
 	if merr := models.UpdateCorpApprovalStatus(pl.UserId, signingID, &opt); merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 		return
@@ -639,18 +642,25 @@ func parseCorpAutoApprovalOption(body []byte) (bool, *failedApiResult) {
 	return *opt.Enabled, nil
 }
 
-func parseCorpApprovalOption(body []byte) (string, *failedApiResult) {
+func parseCorpApprovalOption(body []byte) (string, int, *failedApiResult) {
 	var opt struct {
-		Status *string `json:"status"`
+		Status  *string `json:"status"`
+		Version *int    `json:"version"`
 	}
 	if fr := fetchInputPayloadData(body, &opt); fr != nil {
-		return "", fr
+		return "", -1, fr
 	}
 	if opt.Status == nil || *opt.Status == "" {
-		return "", newFailedApiResult(
+		return "", -1, newFailedApiResult(
 			400, errParsingApiBody,
 			fmt.Errorf("missing required field: status"),
 		)
 	}
-	return *opt.Status, nil
+
+	version := -1
+	if opt.Version != nil {
+		version = *opt.Version
+	}
+
+	return *opt.Status, version, nil
 }

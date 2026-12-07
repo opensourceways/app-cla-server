@@ -97,11 +97,17 @@ type CorpAutoApprovalOption struct {
 
 // CorpApprovalOption is the request body for approving or rejecting a corp signing.
 type CorpApprovalOption struct {
-	Status string `json:"status"`
+	Status  string `json:"status"`
+	Version *int   `json:"version"`
 }
 
 func UpdateCorpApprovalStatus(userId, csId string, opt *CorpApprovalOption) IModelError {
-	return corpSigningAdapterInstance.UpdateApprovalStatus(userId, csId, opt.Status)
+	version := -1
+	if opt.Version != nil {
+		version = *opt.Version
+	}
+
+	return corpSigningAdapterInstance.UpdateApprovalStatus(userId, csId, version, opt.Status)
 }
 
 // ExportCorpSigningCSV exports the corp signing list as CSV bytes.

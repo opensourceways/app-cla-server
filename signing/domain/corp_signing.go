@@ -331,11 +331,16 @@ func (cs *CorpSigning) ResolveApprovalStatus() string {
 
 // SetApprovalStatus validates and sets the approval status. It rejects
 // unknown values and no-op transitions.
-func (cs *CorpSigning) SetApprovalStatus(status string) error {
+// A negative version skips the version-consistency check.
+func (cs *CorpSigning) SetApprovalStatus(version int, status string) error {
 	switch status {
 	case ApprovalStatusApproved, ApprovalStatusRejected, ApprovalStatusPending:
 	default:
 		return NewDomainError(ErrorCodeCorpSigningInvalidApprovalStatus)
+	}
+
+	if version >= 0 && version != cs.Version {
+		return NewDomainError(ErrorCodeCorpSigningVersionMismatch)
 	}
 
 	if cs.ApprovalStatus == status {

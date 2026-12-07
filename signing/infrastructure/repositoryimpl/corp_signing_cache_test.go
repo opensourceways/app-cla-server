@@ -8,6 +8,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 
+	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
@@ -68,7 +69,7 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess(t *testing.T) 
 		docIdFilterFn: func(s string) (bson.M, error) {
 			return bson.M{"_id": s}, nil
 		},
-		updateDocsWithoutVersionFn: func(filter, doc bson.M) error {
+		updateDocFn: func(filter, doc bson.M, version int) error {
 			return nil
 		},
 	}
@@ -115,7 +116,7 @@ func TestCachedCorpSigningUpdateApprovalStatusNoInvalidateOnFailure(t *testing.T
 		docIdFilterFn: func(s string) (bson.M, error) {
 			return bson.M{"_id": s}, nil
 		},
-		updateDocsWithoutVersionFn: func(filter, doc bson.M) error {
+		updateDocFn: func(filter, doc bson.M, version int) error {
 			return repoErr
 		},
 	}
@@ -157,7 +158,7 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateWithEmptyKeys(t *testing
 		docIdFilterFn: func(s string) (bson.M, error) {
 			return bson.M{"_id": s}, nil
 		},
-		updateDocsWithoutVersionFn: func(filter, doc bson.M) error {
+		updateDocFn: func(filter, doc bson.M, version int) error {
 			return nil
 		},
 	}
@@ -180,5 +181,47 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateWithEmptyKeys(t *testing
 	defer cache.mu.Unlock()
 	if cache.delCalled {
 		t.Error("Del should NOT be called when there are no cache keys to invalidate")
+	}
+}
+
+// TestCachedCorpSigningUpdateApprovalStatusVersionMismatch verifies that a
+// stale version makes UpdateDoc fail, the error is mapped to a concurrent
+// updating error, and the cache is not invalidated.
+func TestCachedCorpSigningUpdateApprovalStatusVersionMismatch(t *testing.T) {
+	cache := newFakeCacheDAOWithKeys([]string{"corp_signing:page:link1:1:10:false:"})
+
+	dao := &fakeDAO{
+		docIdFilterFn: func(s string) (bson.M, error) {
+			return bson.M{"_id": s}, nil
+		},
+		updateDocFn: func(filter, doc bson.M, version int) error {
+			return errors.New("doc not exists")
+		},
+		docNotExists: true,
+	}
+
+	c := NewCachedCorpSigning(dao, cache)
+
+	cs := &domain.CorpSigning{
+		Id:             "abc123",
+		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
+		ApprovalStatus: domain.ApprovalStatusApproved,
+		Version:        5,
+	}
+
+	err := c.UpdateApprovalStatus(cs)
+	if err == nil {
+		t.Fatal("expected concurrent updating error, got nil")
+	}
+	if !commonRepo.IsErrorConcurrentUpdating(err) {
+		t.Errorf("expected concurrent updating error, got %v", err)
+	}
+
+	time.Sleep(100 * time.Millisecond)
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	if cache.delCalled {
+		t.Error("Del should NOT be called when UpdateApprovalStatus fails on version mismatch")
 	}
 }

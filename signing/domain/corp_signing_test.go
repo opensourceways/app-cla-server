@@ -486,21 +486,25 @@ func TestSetApprovalStatus(t *testing.T) {
 		name        string
 		current     string
 		newStatus   string
+		version     int
+		csVersion   int
 		wantErr     bool
 		wantErrCode string
 	}{
-		{"pending → approved", ApprovalStatusPending, ApprovalStatusApproved, false, ""},
-		{"approved → rejected", ApprovalStatusApproved, ApprovalStatusRejected, false, ""},
-		{"rejected → approved", ApprovalStatusRejected, ApprovalStatusApproved, false, ""},
-		{"empty → approved", "", ApprovalStatusApproved, false, ""},
-		{"invalid status", ApprovalStatusPending, "unknown", true, ErrorCodeCorpSigningInvalidApprovalStatus},
-		{"no-op same status", ApprovalStatusApproved, ApprovalStatusApproved, true, ErrorCodeCorpSigningApprovalUnchanged},
+		{"pending → approved", ApprovalStatusPending, ApprovalStatusApproved, -1, 0, false, ""},
+		{"approved → rejected", ApprovalStatusApproved, ApprovalStatusRejected, -1, 0, false, ""},
+		{"rejected → approved", ApprovalStatusRejected, ApprovalStatusApproved, -1, 0, false, ""},
+		{"empty → approved", "", ApprovalStatusApproved, -1, 0, false, ""},
+		{"invalid status", ApprovalStatusPending, "unknown", -1, 0, true, ErrorCodeCorpSigningInvalidApprovalStatus},
+		{"no-op same status", ApprovalStatusApproved, ApprovalStatusApproved, -1, 0, true, ErrorCodeCorpSigningApprovalUnchanged},
+		{"version mismatch", ApprovalStatusPending, ApprovalStatusApproved, 1, 2, true, ErrorCodeCorpSigningVersionMismatch},
+		{"version match allows", ApprovalStatusPending, ApprovalStatusApproved, 2, 2, false, ""},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cs := &CorpSigning{ApprovalStatus: tt.current}
-			err := cs.SetApprovalStatus(tt.newStatus)
+			cs := &CorpSigning{ApprovalStatus: tt.current, Version: tt.csVersion}
+			err := cs.SetApprovalStatus(tt.version, tt.newStatus)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("SetApprovalStatus: expected error, got nil")

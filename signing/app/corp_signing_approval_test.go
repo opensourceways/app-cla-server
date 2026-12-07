@@ -60,7 +60,7 @@ func TestUpdateApprovalStatusApprove(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusApproved); err != nil {
+	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved); err != nil {
 		t.Fatalf("UpdateApprovalStatus: unexpected error %v", err)
 	}
 	if repo.updateApprovalStatusCalls != 1 {
@@ -84,7 +84,7 @@ func TestUpdateApprovalStatusReject(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusRejected); err != nil {
+	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusRejected); err != nil {
 		t.Fatalf("UpdateApprovalStatus: unexpected error %v", err)
 	}
 	if repo.lastApprovalStatus != domain.ApprovalStatusRejected {
@@ -101,7 +101,7 @@ func TestUpdateApprovalStatusNotFound(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected error for missing corp signing, got nil")
 	}
@@ -132,7 +132,7 @@ func TestUpdateApprovalStatusNoPermission(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, linkRepo)
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected permission error, got nil")
 	}
@@ -154,7 +154,7 @@ func TestUpdateApprovalStatusInvalidStatus(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", "unknown")
+	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, "unknown")
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected error for invalid status, got nil")
 	}
@@ -179,7 +179,7 @@ func TestUpdateApprovalStatusUnchanged(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected unchanged error, got nil")
 	}
@@ -201,7 +201,7 @@ func TestUpdateApprovalStatusFindError(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusApproved); err == nil {
+	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved); err == nil {
 		t.Error("UpdateApprovalStatus should propagate Find error")
 	}
 	if repo.updateApprovalStatusCalls != 0 {
@@ -226,8 +226,85 @@ func TestUpdateApprovalStatusRepoUpdateError(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", domain.ApprovalStatusApproved); err == nil {
+	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved); err == nil {
 		t.Error("UpdateApprovalStatus should propagate UpdateApprovalStatus repo error")
+	}
+	if repo.updateApprovalStatusCalls != 1 {
+		t.Errorf("UpdateApprovalStatus should be called once, got %d calls", repo.updateApprovalStatusCalls)
+	}
+}
+
+func TestUpdateApprovalStatusVersionMismatch(t *testing.T) {
+	repo := &fakeCorpSigningRepoForApproval{
+		findFn: func(index string) (domain.CorpSigning, error) {
+			return domain.CorpSigning{
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
+				Version:        5,
+			}, nil
+		},
+	}
+
+	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
+
+	err := s.UpdateApprovalStatus("cm-user", "cs1", 4, domain.ApprovalStatusApproved)
+	if err == nil {
+		t.Fatal("UpdateApprovalStatus: expected version mismatch error, got nil")
+	}
+	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningVersionMismatch) {
+		t.Errorf("UpdateApprovalStatus: expected error code %q, got %v", domain.ErrorCodeCorpSigningVersionMismatch, err)
+	}
+	if repo.updateApprovalStatusCalls != 0 {
+		t.Errorf("UpdateApprovalStatus should not be called on version mismatch, got %d calls", repo.updateApprovalStatusCalls)
+	}
+}
+
+func TestUpdateApprovalStatusVersionMatchSucceeds(t *testing.T) {
+	repo := &fakeCorpSigningRepoForApproval{
+		findFn: func(index string) (domain.CorpSigning, error) {
+			return domain.CorpSigning{
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
+				Version:        5,
+			}, nil
+		},
+	}
+
+	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
+
+	if err := s.UpdateApprovalStatus("cm-user", "cs1", 5, domain.ApprovalStatusApproved); err != nil {
+		t.Fatalf("UpdateApprovalStatus with matching version: unexpected error %v", err)
+	}
+	if repo.updateApprovalStatusCalls != 1 {
+		t.Errorf("UpdateApprovalStatus calls: got %d, want 1", repo.updateApprovalStatusCalls)
+	}
+}
+
+func TestUpdateApprovalStatusConcurrentUpdateMapsToVersionMismatch(t *testing.T) {
+	repo := &fakeCorpSigningRepoForApproval{
+		findFn: func(index string) (domain.CorpSigning, error) {
+			return domain.CorpSigning{
+				Id:             index,
+				Link:           domain.LinkInfo{Id: "link1"},
+				ApprovalStatus: domain.ApprovalStatusPending,
+				Version:        5,
+			}, nil
+		},
+		updateApprovalStatusFn: func(cs *domain.CorpSigning) error {
+			return commonRepo.NewErrorConcurrentUpdating(errors.New("concurrent update"))
+		},
+	}
+
+	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
+
+	err := s.UpdateApprovalStatus("cm-user", "cs1", 5, domain.ApprovalStatusApproved)
+	if err == nil {
+		t.Fatal("UpdateApprovalStatus: expected concurrent update error, got nil")
+	}
+	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningVersionMismatch) {
+		t.Errorf("concurrent update should map to %q, got %v", domain.ErrorCodeCorpSigningVersionMismatch, err)
 	}
 	if repo.updateApprovalStatusCalls != 1 {
 		t.Errorf("UpdateApprovalStatus should be called once, got %d calls", repo.updateApprovalStatusCalls)

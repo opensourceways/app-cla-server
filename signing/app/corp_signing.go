@@ -50,7 +50,7 @@ type CorpSigningService interface {
 	FindPendingAgreements(userId, linkId string) ([]CorpSigningPendingDTO, error)
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
-	UpdateApprovalStatus(userId, csId, status string) error
+	UpdateApprovalStatus(userId, csId string, version int, status string) error
 }
 
 type corpSigningService struct {
@@ -429,7 +429,7 @@ func (s *corpSigningService) UpdateAutoApproval(signingId string, enabled bool) 
 	return s.repo.UpdateAutoApprove(&cs)
 }
 
-func (s *corpSigningService) UpdateApprovalStatus(userId, csId, status string) error {
+func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version int, status string) error {
 	cs, err := s.repo.Find(csId)
 	if err != nil {
 		if commonRepo.IsErrorResourceNotFound(err) {
@@ -442,11 +442,18 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId, status string) e
 		return err
 	}
 
-	if err := cs.SetApprovalStatus(status); err != nil {
+	if err := cs.SetApprovalStatus(version, status); err != nil {
 		return err
 	}
 
-	return s.repo.UpdateApprovalStatus(&cs)
+	if err := s.repo.UpdateApprovalStatus(&cs); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			return domain.NewDomainError(domain.ErrorCodeCorpSigningVersionMismatch)
+		}
+		return err
+	}
+
+	return nil
 }
 
 func resolveApprovalStatus(status string, adminIsEmpty bool) string {

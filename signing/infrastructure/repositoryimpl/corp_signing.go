@@ -419,9 +419,14 @@ func (impl *corpSigning) UpdateApprovalStatus(cs *domain.CorpSigning) error {
 		return err
 	}
 
-	return impl.dao.UpdateDocsWithoutVersion(filter, bson.M{
+	err = impl.dao.UpdateDoc(filter, bson.M{
 		fieldApprovalStatus: cs.ApprovalStatus,
-	})
+	}, cs.Version)
+	if err != nil && impl.dao.IsDocNotExists(err) {
+		err = commonRepo.NewErrorConcurrentUpdating(err)
+	}
+
+	return err
 }
 
 func (impl *corpSigning) Update(cs *domain.CorpSigning) error {

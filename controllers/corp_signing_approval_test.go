@@ -4,24 +4,27 @@ import "testing"
 
 func TestParseCorpApprovalOption(t *testing.T) {
 	tests := []struct {
-		name    string
-		body    string
-		want    string
-		wantErr bool
+		name        string
+		body        string
+		want        string
+		wantVersion int
+		wantErr     bool
 	}{
-		{"approved", `{"status":"approved"}`, "approved", false},
-		{"rejected", `{"status":"rejected"}`, "rejected", false},
-		{"pending", `{"status":"pending"}`, "pending", false},
-		{"missing field", `{}`, "", true},
-		{"empty status", `{"status":""}`, "", true},
-		{"unknown field only", `{"foo":"bar"}`, "", true},
-		{"empty body", ``, "", true},
-		{"invalid json", `{"status":`, "", true},
+		{"approved", `{"status":"approved"}`, "approved", -1, false},
+		{"rejected", `{"status":"rejected"}`, "rejected", -1, false},
+		{"pending", `{"status":"pending"}`, "pending", -1, false},
+		{"with version", `{"status":"approved","version":5}`, "approved", 5, false},
+		{"version zero", `{"status":"approved","version":0}`, "approved", 0, false},
+		{"missing field", `{}`, "", -1, true},
+		{"empty status", `{"status":""}`, "", -1, true},
+		{"unknown field only", `{"foo":"bar"}`, "", -1, true},
+		{"empty body", ``, "", -1, true},
+		{"invalid json", `{"status":`, "", -1, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, fr := parseCorpApprovalOption([]byte(tt.body))
+			got, version, fr := parseCorpApprovalOption([]byte(tt.body))
 			if tt.wantErr {
 				if fr == nil {
 					t.Fatalf("expected error, got nil and value %q", got)
@@ -39,6 +42,9 @@ func TestParseCorpApprovalOption(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Errorf("status: got %q, want %q", got, tt.want)
+			}
+			if version != tt.wantVersion {
+				t.Errorf("version: got %d, want %d", version, tt.wantVersion)
 			}
 		})
 	}

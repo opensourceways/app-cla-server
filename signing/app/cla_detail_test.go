@@ -51,19 +51,6 @@ func newCLAServiceForDetailTest(linkRepo repository.Link, claSvc claservice.CLAS
 
 // ---- CorpCLADetail ----
 
-func TestCorpCLADetailNotManager(t *testing.T) {
-	linkRepo := &fakeLinkRepo{
-		findFn: func(linkId string) (domain.Link, error) {
-			return domain.Link{Id: linkId, Submitter: "other-user"}, nil
-		},
-	}
-
-	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
-
-	_, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "0")
-	assert.Error(t, err)
-}
-
 func TestCorpCLADetailCLANotFound(t *testing.T) {
 	linkRepo := &fakeLinkRepo{
 		findFn: func(linkId string) (domain.Link, error) {
@@ -77,7 +64,7 @@ func TestCorpCLADetailCLANotFound(t *testing.T) {
 
 	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
 
-	_, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "99")
+	_, err := s.CorpCLADetail(testLinkId, "99")
 	assert.Error(t, err)
 }
 
@@ -100,7 +87,7 @@ func TestCorpCLADetailIndividualType(t *testing.T) {
 
 	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
 
-	_, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "0")
+	_, err := s.CorpCLADetail(testLinkId, "0")
 	assert.Error(t, err)
 }
 
@@ -127,7 +114,7 @@ func TestCorpCLADetailSuccess(t *testing.T) {
 	fakeCla := &fakeCLAServiceForCLADetail{}
 	s := newCLAServiceForDetailTest(linkRepo, fakeCla)
 
-	dto, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "1")
+	dto, err := s.CorpCLADetail(testLinkId, "1")
 	assert.NoError(t, err)
 	assert.Equal(t, "1", dto.Id)
 	assert.Equal(t, "zh", dto.Language)

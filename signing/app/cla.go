@@ -30,7 +30,7 @@ type CLAService interface {
 	Remove(cmd *CmdToRemoveCLA) error
 	CLALocalFilePath(domain.CLAIndex) string
 	List(userId, linkId string) ([]CLADTO, []CLADTO, error)
-	CorpCLADetail(userId, linkId, claId string) (CLADetailDTO, error)
+	CorpCLADetail(linkId, claId string) (CLADetailDTO, error)
 	DiffPreviewCLA(userId, linkId string, claType dp.CLAType, language dp.Language) (string, string, error)
 }
 
@@ -171,8 +171,8 @@ func (s *claService) CLALocalFilePath(index domain.CLAIndex) string {
 	return s.cla.CLALocalFilePath(&index)
 }
 
-func (s *claService) CorpCLADetail(userId, linkId, claId string) (CLADetailDTO, error) {
-	link, err := checkIfCommunityManager(userId, linkId, s.repo)
+func (s *claService) CorpCLADetail(linkId, claId string) (CLADetailDTO, error) {
+	link, err := s.repo.Find(linkId)
 	if err != nil {
 		return CLADetailDTO{}, err
 	}

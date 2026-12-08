@@ -23,8 +23,7 @@ func (ctl *CLAController) Prepare() {
 
 func (ctl *CLAController) shouldSkipPermission() bool {
 	return ctl.isGetRequest() &&
-		!strings.HasSuffix(ctl.routerPattern(), "/:link_id") &&
-		!strings.HasSuffix(ctl.routerPattern(), "/template")
+		!strings.HasSuffix(ctl.routerPattern(), "/:link_id")
 }
 
 // @Title Add
@@ -145,13 +144,7 @@ func (ctl *CLAController) TemplatePDF() {
 	linkID := ctl.GetString(":link_id")
 	claId := ctl.GetString(":id")
 
-	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
-	if fr != nil {
-		ctl.sendFailedResultAsResp(fr, action)
-		return
-	}
-
-	file, err := models.CorpCLATemplatePDF(pl.UserId, linkID, claId)
+	file, err := models.CorpCLATemplatePDF(linkID, claId)
 	if err != nil {
 		ctl.sendModelErrorAsResp(err, action)
 		return
@@ -162,6 +155,20 @@ func (ctl *CLAController) TemplatePDF() {
 	if e := os.Remove(file); e != nil {
 		log.Error("remove template pdf failed", "err", e.Error())
 	}
+}
+
+// @Title PreviewPDF
+// @Description preview cla pdf inline in browser, works for both individual and corp cla
+// @Tags CLA
+// @Accept json
+// @Param  link_id  path  string  true  "link id"
+// @Param  id       path  string  true  "cla id"
+// @Success 200
+// @router /:link_id/:id/preview [get]
+func (ctl *CLAController) PreviewPDF() {
+	ctl.previewFile(models.CLAFile(
+		ctl.GetString(":link_id"), ctl.GetString(":id"),
+	))
 }
 
 // @Title DiffPreview

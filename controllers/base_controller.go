@@ -115,6 +115,12 @@ func (ctl *baseController) downloadFile(path string) {
 	ctl.Ctx.Output.Download(path)
 }
 
+// previewFile serves a file inline for browser rendering, unlike downloadFile
+// which sends it as an attachment.
+func (ctl *baseController) previewFile(path string) {
+	http.ServeFile(ctl.Ctx.ResponseWriter, ctl.Ctx.Request, path)
+}
+
 func (ctl *baseController) redirect(webRedirectDir string) {
 	http.Redirect(
 		ctl.Ctx.ResponseWriter, ctl.Ctx.Request, webRedirectDir, http.StatusFound,

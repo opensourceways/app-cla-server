@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	beecontext "github.com/beego/beego/v2/server/web/context"
@@ -45,12 +46,13 @@ func TestCLAControllerShouldSkipPermission(t *testing.T) {
 	}{
 		{"List GET /:link_id", http.MethodGet, routePatternList, false},
 		{"DownloadPDF GET /:link_id/:id", http.MethodGet, "/:link_id/:id", true},
-		{"TemplatePDF GET /:link_id/:id/template", http.MethodGet, routePatternTemplate, false},
+		{"TemplatePDF GET /:link_id/:id/template", http.MethodGet, routePatternTemplate, true},
 		{"DownloadDiffPDF GET /individual/diff/:link_id/:email", http.MethodGet, "/individual/diff/:link_id/:email", true},
 		{"Add POST /:link_id", http.MethodPost, routePatternList, false},
 		{"Update PUT /:link_id", http.MethodPut, routePatternList, false},
 		{"Delete DELETE /:link_id/:id", http.MethodDelete, "/:link_id/:id", false},
 		{"DiffPreview POST /:link_id/diff-preview", http.MethodPost, "/:link_id/diff-preview", false},
+		{"PreviewPDF GET /:link_id/:id/preview", http.MethodGet, "/:link_id/:id/preview", true},
 	}
 
 	for _, tt := range tests {
@@ -87,4 +89,20 @@ func TestTokenPayloadWithAccessControllerSucceeds(t *testing.T) {
 	assert.Nil(t, fr)
 	assert.Equal(t, "admin1", pl.UserId)
 	assert.Equal(t, "link1", pl.LinkID)
+}
+
+func TestPreviewFileServesInline(t *testing.T) {
+	ctl := newCLAController(http.MethodGet, "/:link_id/:id/preview")
+
+	file := t.TempDir() + "/preview.pdf"
+	content := []byte("%PDF-1.4 fake cla pdf")
+	assert.NoError(t, os.WriteFile(file, content, 0o600))
+
+	ctl.previewFile(file)
+
+	rec := ctl.Ctx.ResponseWriter.ResponseWriter.(*httptest.ResponseRecorder)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "application/pdf", rec.Header().Get("Content-Type"))
+	assert.Empty(t, rec.Header().Get("Content-Disposition"))
+	assert.Equal(t, content, rec.Body.Bytes())
 }

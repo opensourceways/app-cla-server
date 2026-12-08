@@ -71,7 +71,7 @@ func (m *mockCLAService) List(userId, linkId string) ([]app.CLADTO, []app.CLADTO
 	return nil, nil, nil
 }
 
-func (m *mockCLAService) CorpCLADetail(userId, linkId, claId string) (app.CLADetailDTO, error) {
+func (m *mockCLAService) CorpCLADetail(linkId, claId string) (app.CLADetailDTO, error) {
 	return m.corpDetail, m.corpDetailErr
 }
 

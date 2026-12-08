@@ -368,7 +368,7 @@ func TestCorpCLATemplatePDFServiceError(t *testing.T) {
 		},
 	}
 
-	_, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
+	_, merr := adapter.CorpCLATemplatePDF(testLinkId, testClaId)
 	if merr == nil {
 		t.Fatal("expected error from service")
 	}
@@ -388,7 +388,7 @@ func TestCorpCLATemplatePDFGenNil(t *testing.T) {
 		},
 	}
 
-	_, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
+	_, merr := adapter.CorpCLATemplatePDF(testLinkId, testClaId)
 	if merr == nil {
 		t.Fatal("expected error for nil pdf generator")
 	}
@@ -414,7 +414,7 @@ func TestCorpCLATemplatePDFGenError(t *testing.T) {
 		},
 	}
 
-	_, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
+	_, merr := adapter.CorpCLATemplatePDF(testLinkId, testClaId)
 	if merr == nil {
 		t.Fatal("expected error for unknown language")
 	}
@@ -440,7 +440,7 @@ func TestCorpCLATemplatePDFSuccess(t *testing.T) {
 		},
 	}
 
-	outfile, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
+	outfile, merr := adapter.CorpCLATemplatePDF(testLinkId, testClaId)
 	if merr != nil {
 		t.Fatalf(msgUnexpectedError, merr)
 	}

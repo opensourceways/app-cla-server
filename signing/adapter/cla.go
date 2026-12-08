@@ -269,8 +269,8 @@ func (adapter *claAdatper) toField(opt *models.CLAFieldCreateOpt, all map[string
 }
 
 // CorpCLATemplatePDF
-func (adapter *claAdatper) CorpCLATemplatePDF(userId, linkId, claId string) (string, models.IModelError) {
-	detail, err := adapter.s.CorpCLADetail(userId, linkId, claId)
+func (adapter *claAdatper) CorpCLATemplatePDF(linkId, claId string) (string, models.IModelError) {
+	detail, err := adapter.s.CorpCLADetail(linkId, claId)
 	if err != nil {
 		return "", toModelError(err)
 	}

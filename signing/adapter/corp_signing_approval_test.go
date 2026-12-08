@@ -10,6 +10,12 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+const (
+	testApprovalCsId        = "cs1"
+	msgApprovalExpectedErr  = "UpdateApprovalStatus: expected error, got nil"
+	msgExpectedErrorCodeFmt = "expected error code %q, got %q"
+)
+
 type mockCorpSigningService struct {
 	findByIdx            string
 	findCs               domain.CorpSigning
@@ -81,7 +87,7 @@ func TestAdapterUpdateApprovalStatusSuccess(t *testing.T) {
 	svc := &mockCorpSigningService{}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus("user1", "cs1", 3, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, 3, domain.ApprovalStatusApproved)
 	if err != nil {
 		t.Fatalf("UpdateApprovalStatus: unexpected error %v", err)
 	}
@@ -102,12 +108,12 @@ func TestAdapterUpdateApprovalStatusDomainError(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus("user1", "cs1", -1, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, -1, domain.ApprovalStatusApproved)
 	if err == nil {
-		t.Fatal("UpdateApprovalStatus: expected error, got nil")
+		t.Fatal(msgApprovalExpectedErr)
 	}
 	if !err.IsErrorOf(models.ErrCorpSigningApprovalUnchanged) {
-		t.Errorf("expected error code %q, got %q", models.ErrCorpSigningApprovalUnchanged, err.ErrCode())
+		t.Errorf(msgExpectedErrorCodeFmt, models.ErrCorpSigningApprovalUnchanged, err.ErrCode())
 	}
 }
 
@@ -117,12 +123,12 @@ func TestAdapterUpdateApprovalStatusVersionMismatch(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus("user1", "cs1", 2, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, 2, domain.ApprovalStatusApproved)
 	if err == nil {
-		t.Fatal("UpdateApprovalStatus: expected error, got nil")
+		t.Fatal(msgApprovalExpectedErr)
 	}
 	if !err.IsErrorOf(models.ErrCorpSigningVersionMismatch) {
-		t.Errorf("expected error code %q, got %q", models.ErrCorpSigningVersionMismatch, err.ErrCode())
+		t.Errorf(msgExpectedErrorCodeFmt, models.ErrCorpSigningVersionMismatch, err.ErrCode())
 	}
 }
 
@@ -132,8 +138,8 @@ func TestAdapterUpdateApprovalStatusNotFound(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus("user1", "cs1", -1, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, -1, domain.ApprovalStatusApproved)
 	if err == nil {
-		t.Fatal("UpdateApprovalStatus: expected error, got nil")
+		t.Fatal(msgApprovalExpectedErr)
 	}
 }

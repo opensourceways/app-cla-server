@@ -78,19 +78,29 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 	}
 
 	if !found {
-		v := cmd.toCorpSigning()
-		if err = s.repo.Add(&v); err != nil {
-			if commonRepo.IsErrorDuplicateCreating(err) {
-				return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
-			}
-		}
-		return err
+		return s.createSigning(cmd)
 	}
 
 	if !existing.IsPending() {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 	}
 
+	return s.overwriteExisting(&existing, cmd)
+}
+
+func (s *corpSigningService) createSigning(cmd *CmdToSignCorpCLA) error {
+	v := cmd.toCorpSigning()
+	if err := s.repo.Add(&v); err != nil {
+		if commonRepo.IsErrorDuplicateCreating(err) {
+			return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (s *corpSigningService) overwriteExisting(existing *domain.CorpSigning, cmd *CmdToSignCorpCLA) error {
 	corpDomain := cmd.Rep.EmailAddr.Domain()
 	conflict, err := s.repo.FindByNameAndDomain(
 		cmd.Link.Id, cmd.CorpName.CorpName(), corpDomain, existing.Id,
@@ -114,7 +124,7 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		"rep_email", util.MaskEmail(cmd.Rep.EmailAddr.EmailAddr()),
 	)
 
-	if err := s.repo.UpdateApplication(&existing); err != nil {
+	if err := s.repo.UpdateApplication(existing); err != nil {
 		if commonRepo.IsErrorConcurrentUpdating(err) {
 			if latest, e := s.repo.Find(existing.Id); e == nil && !latest.IsPending() {
 				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
@@ -123,7 +133,7 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return err
 	}
 
-	s.notifyOverwriteToCommunityAdmin(&existing, oldCorpName, cmd.CorpName.CorpName())
+	s.notifyOverwriteToCommunityAdmin(existing, oldCorpName, cmd.CorpName.CorpName())
 	return nil
 }
 

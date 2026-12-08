@@ -58,32 +58,48 @@ func newFakeCacheDAOWithKeys(keys []string) *fakeCacheDAO {
 	return f
 }
 
-// TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess verifies that
-// a successful UpdateApprovalStatus triggers cache invalidation via
-// invalidateLink, consistent with all other write-through methods.
-func TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess(t *testing.T) {
-	cache := newFakeCacheDAOWithKeys([]string{"corp_signing:page:link1:1:10:false:"})
-	cache.delWg.Add(1)
+const (
+	testApprovalCacheKey    = "corp_signing:page:link1:1:10:false:"
+	msgUpdateApprovalStatus = "UpdateApprovalStatus returned unexpected error: %v"
+)
 
-	dao := &fakeDAO{
+func newApprovalCacheTestCS(approvalStatus string, version int) *domain.CorpSigning {
+	return &domain.CorpSigning{
+		Id:             "abc123",
+		Version:        version,
+		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
+		ApprovalStatus: approvalStatus,
+	}
+}
+
+func newApprovalCacheTestDAO(updateFn func(filter, doc bson.M, version int) error, docNotExists bool) *fakeDAO {
+	return &fakeDAO{
 		docIdFilterFn: func(s string) (bson.M, error) {
 			return bson.M{"_id": s}, nil
 		},
 		updateDocFn: func(filter, doc bson.M, version int) error {
+			if updateFn != nil {
+				return updateFn(filter, doc, version)
+			}
 			return nil
 		},
+		docNotExists: docNotExists,
 	}
+}
 
-	c := NewCachedCorpSigning(dao, cache)
+// TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess verifies that
+// a successful UpdateApprovalStatus triggers cache invalidation via
+// invalidateLink, consistent with all other write-through methods.
+func TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess(t *testing.T) {
+	cache := newFakeCacheDAOWithKeys([]string{testApprovalCacheKey})
+	cache.delWg.Add(1)
 
-	cs := &domain.CorpSigning{
-		Id:             "abc123",
-		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus: domain.ApprovalStatusApproved,
-	}
+	c := NewCachedCorpSigning(newApprovalCacheTestDAO(nil, false), cache)
+
+	cs := newApprovalCacheTestCS(domain.ApprovalStatusApproved, 0)
 
 	if err := c.UpdateApprovalStatus(cs); err != nil {
-		t.Fatalf("UpdateApprovalStatus returned unexpected error: %v", err)
+		t.Fatalf(msgUpdateApprovalStatus, err)
 	}
 
 	done := make(chan struct{})
@@ -108,26 +124,15 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateOnSuccess(t *testing.T) 
 // TestCachedCorpSigningUpdateApprovalStatusNoInvalidateOnFailure verifies that
 // a failed UpdateApprovalStatus does NOT trigger cache invalidation.
 func TestCachedCorpSigningUpdateApprovalStatusNoInvalidateOnFailure(t *testing.T) {
-	cache := newFakeCacheDAOWithKeys([]string{"corp_signing:page:link1:1:10:false:"})
+	cache := newFakeCacheDAOWithKeys([]string{testApprovalCacheKey})
 
 	repoErr := errors.New("db connection lost")
 
-	dao := &fakeDAO{
-		docIdFilterFn: func(s string) (bson.M, error) {
-			return bson.M{"_id": s}, nil
-		},
-		updateDocFn: func(filter, doc bson.M, version int) error {
-			return repoErr
-		},
-	}
+	c := NewCachedCorpSigning(newApprovalCacheTestDAO(func(filter, doc bson.M, version int) error {
+		return repoErr
+	}, false), cache)
 
-	c := NewCachedCorpSigning(dao, cache)
-
-	cs := &domain.CorpSigning{
-		Id:             "abc123",
-		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus: domain.ApprovalStatusRejected,
-	}
+	cs := newApprovalCacheTestCS(domain.ApprovalStatusRejected, 0)
 
 	if err := c.UpdateApprovalStatus(cs); err == nil {
 		t.Fatal("expected UpdateApprovalStatus to return error, but got nil")
@@ -154,25 +159,12 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateWithEmptyKeys(t *testing
 		},
 	}
 
-	dao := &fakeDAO{
-		docIdFilterFn: func(s string) (bson.M, error) {
-			return bson.M{"_id": s}, nil
-		},
-		updateDocFn: func(filter, doc bson.M, version int) error {
-			return nil
-		},
-	}
+	c := NewCachedCorpSigning(newApprovalCacheTestDAO(nil, false), cache)
 
-	c := NewCachedCorpSigning(dao, cache)
-
-	cs := &domain.CorpSigning{
-		Id:             "abc123",
-		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus: domain.ApprovalStatusPending,
-	}
+	cs := newApprovalCacheTestCS(domain.ApprovalStatusPending, 0)
 
 	if err := c.UpdateApprovalStatus(cs); err != nil {
-		t.Fatalf("UpdateApprovalStatus returned unexpected error: %v", err)
+		t.Fatalf(msgUpdateApprovalStatus, err)
 	}
 
 	time.Sleep(100 * time.Millisecond)
@@ -190,24 +182,11 @@ func TestCachedCorpSigningUpdateApprovalStatusInvalidateWithEmptyKeys(t *testing
 func TestCachedCorpSigningUpdateApprovalStatusVersionMismatch(t *testing.T) {
 	cache := newFakeCacheDAOWithKeys([]string{"corp_signing:page:link1:1:10:false:"})
 
-	dao := &fakeDAO{
-		docIdFilterFn: func(s string) (bson.M, error) {
-			return bson.M{"_id": s}, nil
-		},
-		updateDocFn: func(filter, doc bson.M, version int) error {
-			return errors.New("doc not exists")
-		},
-		docNotExists: true,
-	}
+	c := NewCachedCorpSigning(newApprovalCacheTestDAO(func(filter, doc bson.M, version int) error {
+		return errors.New("doc not exists")
+	}, true), cache)
 
-	c := NewCachedCorpSigning(dao, cache)
-
-	cs := &domain.CorpSigning{
-		Id:             "abc123",
-		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		ApprovalStatus: domain.ApprovalStatusApproved,
-		Version:        5,
-	}
+	cs := newApprovalCacheTestCS(domain.ApprovalStatusApproved, 5)
 
 	err := c.UpdateApprovalStatus(cs)
 	if err == nil {

@@ -305,30 +305,14 @@ func toCLAFields(fields []domain.Field) []models.CLAField {
 func (adapter *claAdatper) DiffPreview(userId, linkId string, opt *models.CLADiffPreviewOpt) (
 	models.CLADiffPreviewResult, models.IModelError,
 ) {
-	if !adapter.isAllowedPDFSource(opt.URL) {
-		return models.CLADiffPreviewResult{}, models.NewModelError(
-			models.ErrNotAllowedCLAPDFSource, errors.New("not allowed cla pdf source"),
-		)
+	claType, language, merr := adapter.parseDiffPreviewParams(opt)
+	if merr != nil {
+		return models.CLADiffPreviewResult{}, merr
 	}
 
-	claType, err := dp.NewCLAType(opt.Type)
-	if err != nil {
-		return models.CLADiffPreviewResult{}, errBadRequestParameter(err)
-	}
-
-	language, err := dp.NewLanguage(opt.Language)
-	if err != nil {
-		return models.CLADiffPreviewResult{}, errBadRequestParameter(err)
-	}
-
-	content, err := util.DownloadFile(opt.URL, adapter.fileTypeOfCLAContent, adapter.maxSizeOfCLAContent)
-	if err != nil {
-		return models.CLADiffPreviewResult{}, errBadRequestParameter(err)
-	}
-
-	newFile, err := util.WriteToTempFile("", "cla_diff_new_*.pdf", content)
-	if err != nil {
-		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrSystemError, err)
+	newFile, merr := adapter.downloadToTempFile(opt.URL)
+	if merr != nil {
+		return models.CLADiffPreviewResult{}, merr
 	}
 	defer os.Remove(newFile)
 
@@ -341,26 +325,69 @@ func (adapter *claAdatper) DiffPreview(userId, linkId string, opt *models.CLADif
 		return models.CLADiffPreviewResult{IsNew: true, DiffHTML: ""}, nil
 	}
 
-	outHtml, err := os.CreateTemp("", "cla_diff_out_*.html")
+	htmlContent, err := adapter.generateDiffHTML(oldFile, newFile)
 	if err != nil {
 		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, err)
 	}
+
+	return models.CLADiffPreviewResult{IsNew: false, DiffHTML: htmlContent}, nil
+}
+
+func (adapter *claAdatper) parseDiffPreviewParams(opt *models.CLADiffPreviewOpt) (dp.CLAType, dp.Language, models.IModelError) {
+	if !adapter.isAllowedPDFSource(opt.URL) {
+		return nil, nil, models.NewModelError(
+			models.ErrNotAllowedCLAPDFSource, errors.New("not allowed cla pdf source"),
+		)
+	}
+
+	claType, err := dp.NewCLAType(opt.Type)
+	if err != nil {
+		return nil, nil, errBadRequestParameter(err)
+	}
+
+	language, err := dp.NewLanguage(opt.Language)
+	if err != nil {
+		return nil, nil, errBadRequestParameter(err)
+	}
+
+	return claType, language, nil
+}
+
+func (adapter *claAdatper) downloadToTempFile(url string) (string, models.IModelError) {
+	content, err := util.DownloadFile(url, adapter.fileTypeOfCLAContent, adapter.maxSizeOfCLAContent)
+	if err != nil {
+		return "", errBadRequestParameter(err)
+	}
+
+	newFile, err := util.WriteToTempFile("", "cla_diff_new_*.pdf", content)
+	if err != nil {
+		return "", models.NewModelError(models.ErrSystemError, err)
+	}
+
+	return newFile, nil
+}
+
+func (adapter *claAdatper) generateDiffHTML(oldFile, newFile string) (string, error) {
+	outHtml, err := os.CreateTemp("", "cla_diff_out_*.html")
+	if err != nil {
+		return "", err
+	}
 	outHtmlPath := outHtml.Name()
 	if e := outHtml.Close(); e != nil {
-		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, e)
+		return "", e
 	}
 	defer os.Remove(outHtmlPath)
 
 	if err := adapter.runGenerateDiff(oldFile, newFile, outHtmlPath); err != nil {
-		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, err)
+		return "", err
 	}
 
 	htmlContent, err := os.ReadFile(outHtmlPath)
 	if err != nil {
-		return models.CLADiffPreviewResult{}, models.NewModelError(models.ErrGenDiffFailed, err)
+		return "", err
 	}
 
-	return models.CLADiffPreviewResult{IsNew: false, DiffHTML: string(htmlContent)}, nil
+	return string(htmlContent), nil
 }
 
 func (adapter *claAdatper) runGenerateDiff(oldFile, newFile, outFile string) error {

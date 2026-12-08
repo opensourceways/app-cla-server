@@ -15,14 +15,35 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+const (
+	testUserId         = "user1"
+	testLinkId         = "link1"
+	testClaId          = "cla1"
+	testCorpCLAType    = "corporation"
+	testPDFFileType    = "pdf"
+	testLangZh         = "zh"
+	testLangChinese    = "Chinese"
+	testGiteeSource    = "https://gitee.com"
+	testPythonTrueBin  = "/bin/true"
+	testDiffOldFile    = "old.pdf"
+	testDiffNewFile    = "new.pdf"
+	testDiffOutHTML    = "out.html"
+	testLocalPDFFile   = "/tmp/test.pdf"
+	testServerPDFPath  = "/test.pdf"
+	testEpochDate      = "1970-01-01"
+	testFieldId        = "1"
+	testOldCLAPattern  = "old_cla_*.pdf"
+	msgUnexpectedError = "unexpected error: %v"
+)
+
 func TestFormatCLADate(t *testing.T) {
 	tests := []struct {
 		name string
 		unix int64
 		want string
 	}{
-		{"zero (历史遗留)", 0, "1970-01-01"},
-		{"negative", -1, "1970-01-01"},
+		{"zero (历史遗留)", 0, testEpochDate},
+		{"negative", -1, testEpochDate},
 		{"valid timestamp", 1726099200, "2024-09-12"},
 		{"valid timestamp 2", 1704067200, "2024-01-01"},
 	}
@@ -42,8 +63,8 @@ func TestToCLADetailUpdatedAt(t *testing.T) {
 
 	ts := time.Now().Unix()
 	dto := []app.CLADTO{
-		{Id: "0", URL: "http://example.com/a.pdf", Language: "zh", UpdatedAt: ts},
-		{Id: "1", URL: "http://example.com/b.pdf", Language: "en", UpdatedAt: 0},
+		{Id: "0", URL: "http://example.com/a.pdf", Language: testLangZh, UpdatedAt: ts},
+		{Id: testFieldId, URL: "http://example.com/b.pdf", Language: "en", UpdatedAt: 0},
 	}
 
 	result := adapter.toCLADetail(dto)
@@ -79,7 +100,7 @@ func TestToCLADetailEmpty(t *testing.T) {
 func TestToCLAFields(t *testing.T) {
 	fields := []domain.Field{
 		{
-			Id:       "1",
+			Id:       testFieldId,
 			Required: true,
 			CLAField: dp.CLAField{
 				Type:  "name",
@@ -104,7 +125,7 @@ func TestToCLAFields(t *testing.T) {
 		t.Fatalf("expected 2 fields, got %d", len(result))
 	}
 
-	if result[0].ID != "1" || result[0].Title != "Name" || result[0].Type != "name" {
+	if result[0].ID != testFieldId || result[0].Title != "Name" || result[0].Type != "name" {
 		t.Errorf("result[0] = %+v", result[0])
 	}
 	if !result[0].Required {
@@ -129,16 +150,16 @@ func TestToCLAFieldsEmpty(t *testing.T) {
 
 func TestDiffPreviewNotAllowedSource(t *testing.T) {
 	adapter := &claAdatper{
-		claPDFSource: []string{"https://gitee.com"},
+		claPDFSource: []string{testGiteeSource},
 	}
 
 	opt := &models.CLADiffPreviewOpt{
 		URL:      "https://evil.com/x.pdf",
-		Type:     "corporation",
-		Language: "zh",
+		Type:     testCorpCLAType,
+		Language: testLangZh,
 	}
 
-	_, merr := adapter.DiffPreview("user1", "link1", opt)
+	_, merr := adapter.DiffPreview(testUserId, testLinkId, opt)
 	if merr == nil {
 		t.Fatal("expected error for not allowed source")
 	}
@@ -149,18 +170,18 @@ func TestDiffPreviewNotAllowedSource(t *testing.T) {
 
 func TestDiffPreviewInvalidType(t *testing.T) {
 	adapter := &claAdatper{
-		claPDFSource:         []string{"https://gitee.com"},
-		fileTypeOfCLAContent: "pdf",
+		claPDFSource:         []string{testGiteeSource},
+		fileTypeOfCLAContent: testPDFFileType,
 		maxSizeOfCLAContent:  2 << 20,
 	}
 
 	opt := &models.CLADiffPreviewOpt{
 		URL:      "https://gitee.com/x.pdf",
 		Type:     "invalid_type",
-		Language: "zh",
+		Language: testLangZh,
 	}
 
-	_, merr := adapter.DiffPreview("user1", "link1", opt)
+	_, merr := adapter.DiffPreview(testUserId, testLinkId, opt)
 	if merr == nil {
 		t.Fatal("expected error for invalid type")
 	}
@@ -171,18 +192,18 @@ func TestDiffPreviewInvalidType(t *testing.T) {
 
 func TestDiffPreviewInvalidLanguage(t *testing.T) {
 	adapter := &claAdatper{
-		claPDFSource:         []string{"https://gitee.com"},
-		fileTypeOfCLAContent: "pdf",
+		claPDFSource:         []string{testGiteeSource},
+		fileTypeOfCLAContent: testPDFFileType,
 		maxSizeOfCLAContent:  2 << 20,
 	}
 
 	opt := &models.CLADiffPreviewOpt{
 		URL:      "https://gitee.com/x.pdf",
-		Type:     "corporation",
+		Type:     testCorpCLAType,
 		Language: "fr",
 	}
 
-	_, merr := adapter.DiffPreview("user1", "link1", opt)
+	_, merr := adapter.DiffPreview(testUserId, testLinkId, opt)
 	if merr == nil {
 		t.Fatal("expected error for invalid language")
 	}
@@ -202,21 +223,21 @@ func TestDiffPreviewIsNew(t *testing.T) {
 			diffPreviewErr:     nil,
 		},
 		claPDFSource:         []string{srv.URL},
-		fileTypeOfCLAContent: "pdf",
+		fileTypeOfCLAContent: testPDFFileType,
 		maxSizeOfCLAContent:  2 << 20,
-		pythonBin:            "/bin/true",
+		pythonBin:            testPythonTrueBin,
 		pythonRetryTimes:     3,
 	}
 
 	opt := &models.CLADiffPreviewOpt{
-		URL:      srv.URL + "/test.pdf",
-		Type:     "corporation",
-		Language: "Chinese",
+		URL:      srv.URL + testServerPDFPath,
+		Type:     testCorpCLAType,
+		Language: testLangChinese,
 	}
 
-	result, merr := adapter.DiffPreview("user1", "link1", opt)
+	result, merr := adapter.DiffPreview(testUserId, testLinkId, opt)
 	if merr != nil {
-		t.Fatalf("unexpected error: %v", merr)
+		t.Fatalf(msgUnexpectedError, merr)
 	}
 	if !result.IsNew {
 		t.Error("expected IsNew=true")
@@ -230,7 +251,7 @@ func TestDiffPreviewGenDiffFailed(t *testing.T) {
 	srv := newTestPDFServer()
 	defer srv.Close()
 
-	oldFile, err := os.CreateTemp("", "old_cla_*.pdf")
+	oldFile, err := os.CreateTemp("", testOldCLAPattern)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,24 +260,24 @@ func TestDiffPreviewGenDiffFailed(t *testing.T) {
 
 	adapter := &claAdatper{
 		s: &mockCLAService{
-			diffPreviewId:      "cla1",
+			diffPreviewId:      testClaId,
 			diffPreviewOldFile: oldFile.Name(),
 			diffPreviewErr:     nil,
 		},
 		claPDFSource:         []string{srv.URL},
-		fileTypeOfCLAContent: "pdf",
+		fileTypeOfCLAContent: testPDFFileType,
 		maxSizeOfCLAContent:  2 << 20,
 		pythonBin:            "/nonexistent/python-bin",
 		pythonRetryTimes:     3,
 	}
 
 	opt := &models.CLADiffPreviewOpt{
-		URL:      srv.URL + "/test.pdf",
-		Type:     "corporation",
-		Language: "Chinese",
+		URL:      srv.URL + testServerPDFPath,
+		Type:     testCorpCLAType,
+		Language: testLangChinese,
 	}
 
-	_, merr := adapter.DiffPreview("user1", "link1", opt)
+	_, merr := adapter.DiffPreview(testUserId, testLinkId, opt)
 	if merr == nil {
 		t.Fatal("expected error for diff generation failure")
 	}
@@ -269,7 +290,7 @@ func TestDiffPreviewSuccess(t *testing.T) {
 	srv := newTestPDFServer()
 	defer srv.Close()
 
-	oldFile, err := os.CreateTemp("", "old_cla_*.pdf")
+	oldFile, err := os.CreateTemp("", testOldCLAPattern)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,26 +299,26 @@ func TestDiffPreviewSuccess(t *testing.T) {
 
 	adapter := &claAdatper{
 		s: &mockCLAService{
-			diffPreviewId:      "cla1",
+			diffPreviewId:      testClaId,
 			diffPreviewOldFile: oldFile.Name(),
 			diffPreviewErr:     nil,
 		},
 		claPDFSource:         []string{srv.URL},
-		fileTypeOfCLAContent: "pdf",
+		fileTypeOfCLAContent: testPDFFileType,
 		maxSizeOfCLAContent:  2 << 20,
-		pythonBin:            "/bin/true",
+		pythonBin:            testPythonTrueBin,
 		pythonRetryTimes:     3,
 	}
 
 	opt := &models.CLADiffPreviewOpt{
-		URL:      srv.URL + "/test.pdf",
-		Type:     "corporation",
-		Language: "Chinese",
+		URL:      srv.URL + testServerPDFPath,
+		Type:     testCorpCLAType,
+		Language: testLangChinese,
 	}
 
-	result, merr := adapter.DiffPreview("user1", "link1", opt)
+	result, merr := adapter.DiffPreview(testUserId, testLinkId, opt)
 	if merr != nil {
-		t.Fatalf("unexpected error: %v", merr)
+		t.Fatalf(msgUnexpectedError, merr)
 	}
 	if result.IsNew {
 		t.Error("expected IsNew=false")
@@ -310,7 +331,7 @@ func TestRunGenerateDiffFailure(t *testing.T) {
 		pythonRetryTimes: 3,
 	}
 
-	err := adapter.runGenerateDiff("old.pdf", "new.pdf", "out.html")
+	err := adapter.runGenerateDiff(testDiffOldFile, testDiffNewFile, testDiffOutHTML)
 	if err == nil {
 		t.Fatal("expected error for non-existent python")
 	}
@@ -318,23 +339,23 @@ func TestRunGenerateDiffFailure(t *testing.T) {
 
 func TestRunGenerateDiffSuccess(t *testing.T) {
 	adapter := &claAdatper{
-		pythonBin:        "/bin/true",
+		pythonBin:        testPythonTrueBin,
 		pythonRetryTimes: 3,
 	}
 
-	err := adapter.runGenerateDiff("old.pdf", "new.pdf", "out.html")
+	err := adapter.runGenerateDiff(testDiffOldFile, testDiffNewFile, testDiffOutHTML)
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf(msgUnexpectedError, err)
 	}
 }
 
 func TestRunGenerateDiffDefaultRetry(t *testing.T) {
 	adapter := &claAdatper{
-		pythonBin:        "/bin/true",
+		pythonBin:        testPythonTrueBin,
 		pythonRetryTimes: 0,
 	}
 
-	err := adapter.runGenerateDiff("old.pdf", "new.pdf", "out.html")
+	err := adapter.runGenerateDiff(testDiffOldFile, testDiffNewFile, testDiffOutHTML)
 	if err != nil {
 		t.Fatalf("unexpected error with default retry: %v", err)
 	}
@@ -347,7 +368,7 @@ func TestCorpCLATemplatePDFServiceError(t *testing.T) {
 		},
 	}
 
-	_, merr := adapter.CorpCLATemplatePDF("user1", "link1", "cla1")
+	_, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
 	if merr == nil {
 		t.Fatal("expected error from service")
 	}
@@ -360,14 +381,14 @@ func TestCorpCLATemplatePDFGenNil(t *testing.T) {
 	adapter := &claAdatper{
 		s: &mockCLAService{
 			corpDetail: app.CLADetailDTO{
-				Id:        "cla1",
+				Id:        testClaId,
 				Language:  "English",
-				LocalFile: "/tmp/test.pdf",
+				LocalFile: testLocalPDFFile,
 			},
 		},
 	}
 
-	_, merr := adapter.CorpCLATemplatePDF("user1", "link1", "cla1")
+	_, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
 	if merr == nil {
 		t.Fatal("expected error for nil pdf generator")
 	}
@@ -380,20 +401,20 @@ func TestCorpCLATemplatePDFGenError(t *testing.T) {
 	tmpDir := t.TempDir()
 	pdf.InitPDFGenerator(&pdf.Config{
 		PDFOutDir: tmpDir,
-		PythonBin: "/bin/true",
+		PythonBin: testPythonTrueBin,
 	})
 
 	adapter := &claAdatper{
 		s: &mockCLAService{
 			corpDetail: app.CLADetailDTO{
-				Id:        "cla1",
+				Id:        testClaId,
 				Language:  "french",
-				LocalFile: "/tmp/test.pdf",
+				LocalFile: testLocalPDFFile,
 			},
 		},
 	}
 
-	_, merr := adapter.CorpCLATemplatePDF("user1", "link1", "cla1")
+	_, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
 	if merr == nil {
 		t.Fatal("expected error for unknown language")
 	}
@@ -406,22 +427,22 @@ func TestCorpCLATemplatePDFSuccess(t *testing.T) {
 	tmpDir := t.TempDir()
 	pdf.InitPDFGenerator(&pdf.Config{
 		PDFOutDir: tmpDir,
-		PythonBin: "/bin/true",
+		PythonBin: testPythonTrueBin,
 	})
 
 	adapter := &claAdatper{
 		s: &mockCLAService{
 			corpDetail: app.CLADetailDTO{
-				Id:        "cla1",
+				Id:        testClaId,
 				Language:  "English",
-				LocalFile: "/tmp/test.pdf",
+				LocalFile: testLocalPDFFile,
 			},
 		},
 	}
 
-	outfile, merr := adapter.CorpCLATemplatePDF("user1", "link1", "cla1")
+	outfile, merr := adapter.CorpCLATemplatePDF(testUserId, testLinkId, testClaId)
 	if merr != nil {
-		t.Fatalf("unexpected error: %v", merr)
+		t.Fatalf(msgUnexpectedError, merr)
 	}
 	if outfile == "" {
 		t.Error("expected non-empty outfile path")

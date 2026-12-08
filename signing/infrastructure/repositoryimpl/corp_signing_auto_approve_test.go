@@ -7,6 +7,17 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+func newCorpSigningForDO(approvalStatus string, autoApproveEmployees bool) *domain.CorpSigning {
+	return &domain.CorpSigning{
+		Id:                   "abc",
+		Link:                 domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
+		Rep:                  domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
+		Corp:                 domain.Corporation{Name: dp.CreateCorpName("Corp"), PrimaryEmailDomain: "test.com", AllEmailDomains: []string{"test.com"}},
+		ApprovalStatus:       approvalStatus,
+		AutoApproveEmployees: autoApproveEmployees,
+	}
+}
+
 func TestCorpSigningDOAutoApproveMapping(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -18,14 +29,7 @@ func TestCorpSigningDOAutoApproveMapping(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cs := &domain.CorpSigning{
-				Id:                   "abc",
-				Date:                 "2026-01-01",
-				Link:                 domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-				Rep:                  domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
-				Corp:                 domain.Corporation{Name: dp.CreateCorpName("Corp"), PrimaryEmailDomain: "test.com", AllEmailDomains: []string{"test.com"}},
-				AutoApproveEmployees: tt.enabled,
-			}
+			cs := newCorpSigningForDO("", tt.enabled)
 
 			do := toCorpSigningDO(cs)
 			if do.AutoApproveEmployees != tt.enabled {
@@ -49,12 +53,7 @@ func TestCorpSigningDOAutoApproveDefaultFalse(t *testing.T) {
 }
 
 func TestCorpSigningDOForMigrateAutoApproveMapping(t *testing.T) {
-	cs := &domain.CorpSigning{
-		Link:                 domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		Rep:                  domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
-		Corp:                 domain.Corporation{Name: dp.CreateCorpName("Corp"), PrimaryEmailDomain: "test.com", AllEmailDomains: []string{"test.com"}},
-		AutoApproveEmployees: true,
-	}
+	cs := newCorpSigningForDO("", true)
 	do := toCorpSigningDOForMigrate(cs)
 	if !do.AutoApproveEmployees {
 		t.Error("toCorpSigningDOForMigrate: AutoApproveEmployees should be true")
@@ -74,13 +73,7 @@ func TestCorpSigningDOApprovalStatusMapping(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cs := &domain.CorpSigning{
-				Id:             "abc",
-				Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-				Rep:            domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
-				Corp:           domain.Corporation{Name: dp.CreateCorpName("Corp"), PrimaryEmailDomain: "test.com", AllEmailDomains: []string{"test.com"}},
-				ApprovalStatus: tt.status,
-			}
+			cs := newCorpSigningForDO(tt.status, false)
 
 			do := toCorpSigningDO(cs)
 			if do.ApprovalStatus != tt.status {
@@ -96,12 +89,7 @@ func TestCorpSigningDOApprovalStatusMapping(t *testing.T) {
 }
 
 func TestCorpSigningDOForMigrateApprovalStatusMapping(t *testing.T) {
-	cs := &domain.CorpSigning{
-		Link:           domain.LinkInfo{Id: "link1", CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")}},
-		Rep:            domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr("rep@test.com")},
-		Corp:           domain.Corporation{Name: dp.CreateCorpName("Corp"), PrimaryEmailDomain: "test.com", AllEmailDomains: []string{"test.com"}},
-		ApprovalStatus: domain.ApprovalStatusApproved,
-	}
+	cs := newCorpSigningForDO(domain.ApprovalStatusApproved, false)
 	do := toCorpSigningDOForMigrate(cs)
 	if do.ApprovalStatus != domain.ApprovalStatusApproved {
 		t.Errorf("toCorpSigningDOForMigrate: ApprovalStatus got %q, want %q", do.ApprovalStatus, domain.ApprovalStatusApproved)

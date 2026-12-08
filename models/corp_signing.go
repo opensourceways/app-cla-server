@@ -101,6 +101,10 @@ type CorpApprovalOption struct {
 	Version *int   `json:"version"`
 }
 
+// CorpApprovalStatusApproved routes to the corp admin creation flow,
+// preserving the legacy manual approval semantics.
+const CorpApprovalStatusApproved = "approved"
+
 func UpdateCorpApprovalStatus(userId, csId string, opt *CorpApprovalOption) IModelError {
 	version := -1
 	if opt.Version != nil {

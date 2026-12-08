@@ -72,7 +72,14 @@ func (ctl *CorporationManagerController) AddCorpAdmin() {
 		version = *opt.Version
 	}
 
-	linkId, added, merr := models.CreateCorporationAdministratorByAdapter(pl.UserId, csId, version)
+	ctl.createCorpAdminAndNotify(pl.UserId, csId, version, action)
+}
+
+// createCorpAdminAndNotify creates the corp admin of a signing — which also
+// sets its approval status to approved — and notifies the new admin by email.
+// It reports whether the response was a success.
+func (ctl *baseController) createCorpAdminAndNotify(userId, csId string, version int, action string) bool {
+	linkId, added, merr := models.CreateCorporationAdministratorByAdapter(userId, csId, version)
 	if merr != nil {
 		if merr.IsErrorOf(models.ErrNoLinkOrManagerExists) {
 			ctl.sendFailedResponse(400, errCorpManagerExists, merr, action)
@@ -80,19 +87,21 @@ func (ctl *CorporationManagerController) AddCorpAdmin() {
 			ctl.sendModelErrorAsResp(merr, action)
 		}
 
-		return
+		return false
 	}
 
 	orgInfo, merr := models.GetLink(linkId)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 
-		return
+		return false
 	}
 
 	ctl.sendSuccessResp(action, "successfully")
 
 	notifyCorpAdmin(linkId, &orgInfo, &added)
+
+	return true
 }
 
 // @Title ChangePassword

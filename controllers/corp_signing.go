@@ -538,7 +538,7 @@ func (ctl *CorporationSigningController) UpdateAutoApproval() {
 }
 
 // @Title UpdateApprovalStatus
-// @Description approve or reject a corp signing
+// @Description approve or reject a corp signing; approving also creates the corp admin and notifies it by email
 // @Tags CorpSigning
 // @Accept json
 // @Param  link_id     path  string                          true  "link id"
@@ -568,6 +568,15 @@ func (ctl *CorporationSigningController) UpdateApprovalStatus() {
 		return
 	}
 
+	auditLog := "community manager set corp signing approval to " + status + ", signing id: " + signingID
+
+	if status == models.CorpApprovalStatusApproved {
+		if ctl.createCorpAdminAndNotify(pl.UserId, signingID, version, action) {
+			ctl.addOperationLog(pl.UserId, auditLog, 200)
+		}
+		return
+	}
+
 	opt := models.CorpApprovalOption{Status: status}
 	if version >= 0 {
 		opt.Version = &version
@@ -577,7 +586,7 @@ func (ctl *CorporationSigningController) UpdateApprovalStatus() {
 		return
 	}
 
-	ctl.addOperationLog(pl.UserId, "community manager set corp signing approval to "+status+", signing id: "+signingID, 200)
+	ctl.addOperationLog(pl.UserId, auditLog, 200)
 
 	ctl.sendSuccessResp(action, "successfully")
 }

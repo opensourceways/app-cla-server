@@ -9,6 +9,12 @@ import (
 	"github.com/opensourceways/app-cla-server/util"
 )
 
+const (
+	testPythonTrueBin    = "/bin/true"
+	msgGeneratorInitFail = "newGeneratorForEnglish failed: %v"
+	msgOutputFileCreated = "expected output file to be created"
+)
+
 func TestGenCLATemplateFileName(t *testing.T) {
 	tests := []struct {
 		linkID string
@@ -89,7 +95,7 @@ func TestBuildCorpContactInvalidID(t *testing.T) {
 func TestGenTemplateSignaturePDFEmpty(t *testing.T) {
 	corp, err := newGeneratorForEnglish()
 	if err != nil {
-		t.Fatalf("newGeneratorForEnglish failed: %v", err)
+		t.Fatalf(msgGeneratorInitFail, err)
 	}
 
 	outFile := filepath.Join(t.TempDir(), "test_sig_empty.pdf")
@@ -98,7 +104,7 @@ func TestGenTemplateSignaturePDFEmpty(t *testing.T) {
 		t.Fatalf("genTemplateSignaturePDF with empty fields failed: %v", err)
 	}
 	if util.IsFileNotExist(outFile) {
-		t.Error("expected output file to be created")
+		t.Error(msgOutputFileCreated)
 	}
 }
 
@@ -119,13 +125,13 @@ func TestGenTemplateSignaturePDFWithFields(t *testing.T) {
 		t.Fatalf("genTemplateSignaturePDF with fields failed: %v", err)
 	}
 	if util.IsFileNotExist(outFile) {
-		t.Error("expected output file to be created")
+		t.Error(msgOutputFileCreated)
 	}
 }
 
 func TestGenCLATemplatePDFUnknownLang(t *testing.T) {
 	pg := &pdfGenerator{
-		pythonBin: "/bin/true",
+		pythonBin: testPythonTrueBin,
 		pdfOutDir: t.TempDir(),
 		corp:      nil,
 	}
@@ -139,12 +145,12 @@ func TestGenCLATemplatePDFUnknownLang(t *testing.T) {
 func TestGenCLATemplatePDFSuccess(t *testing.T) {
 	eng, err := newGeneratorForEnglish()
 	if err != nil {
-		t.Fatalf("newGeneratorForEnglish failed: %v", err)
+		t.Fatalf(msgGeneratorInitFail, err)
 	}
 
 	outDir := t.TempDir()
 	pg := &pdfGenerator{
-		pythonBin: "/bin/true",
+		pythonBin: testPythonTrueBin,
 		pdfOutDir: outDir,
 		corp:      []*corpSigningPDF{eng},
 	}
@@ -166,7 +172,7 @@ func TestGenCLATemplatePDFSuccess(t *testing.T) {
 func TestGenTemplateSignaturePDFExistingFile(t *testing.T) {
 	corp, err := newGeneratorForEnglish()
 	if err != nil {
-		t.Fatalf("newGeneratorForEnglish failed: %v", err)
+		t.Fatalf(msgGeneratorInitFail, err)
 	}
 
 	outFile := filepath.Join(t.TempDir(), "test_sig_existing.pdf")
@@ -179,7 +185,7 @@ func TestGenTemplateSignaturePDFExistingFile(t *testing.T) {
 		t.Fatalf("genTemplateSignaturePDF with existing file failed: %v", err)
 	}
 	if util.IsFileNotExist(outFile) {
-		t.Error("expected output file to be created")
+		t.Error(msgOutputFileCreated)
 	}
 }
 
@@ -190,7 +196,7 @@ func TestGetPDFGenerator(t *testing.T) {
 
 	InitPDFGenerator(&Config{
 		PDFOutDir: t.TempDir(),
-		PythonBin: "/bin/true",
+		PythonBin: testPythonTrueBin,
 	})
 
 	if gen := GetPDFGenerator(); gen == nil {

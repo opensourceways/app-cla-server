@@ -45,6 +45,8 @@ func newCorpSigningServiceForApprovalTest(
 	}
 }
 
+const msgUpdateApprovalStatusErrCode = "UpdateApprovalStatus: expected error code %q, got %v"
+
 // ---- UpdateApprovalStatus ----
 
 func TestUpdateApprovalStatusApprove(t *testing.T) {
@@ -52,7 +54,7 @@ func TestUpdateApprovalStatusApprove(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
@@ -60,7 +62,7 @@ func TestUpdateApprovalStatusApprove(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved); err != nil {
+	if err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusApproved); err != nil {
 		t.Fatalf("UpdateApprovalStatus: unexpected error %v", err)
 	}
 	if repo.updateApprovalStatusCalls != 1 {
@@ -76,7 +78,7 @@ func TestUpdateApprovalStatusReject(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
@@ -84,7 +86,7 @@ func TestUpdateApprovalStatusReject(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusRejected); err != nil {
+	if err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusRejected); err != nil {
 		t.Fatalf("UpdateApprovalStatus: unexpected error %v", err)
 	}
 	if repo.lastApprovalStatus != domain.ApprovalStatusRejected {
@@ -101,12 +103,12 @@ func TestUpdateApprovalStatusNotFound(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected error for missing corp signing, got nil")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningNotFound) {
-		t.Errorf("UpdateApprovalStatus: expected error code %q, got %v", domain.ErrorCodeCorpSigningNotFound, err)
+		t.Errorf(msgUpdateApprovalStatusErrCode, domain.ErrorCodeCorpSigningNotFound, err)
 	}
 	if repo.updateApprovalStatusCalls != 0 {
 		t.Errorf("UpdateApprovalStatus should not be called when Find fails, got %d calls", repo.updateApprovalStatusCalls)
@@ -118,7 +120,7 @@ func TestUpdateApprovalStatusNoPermission(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
@@ -132,7 +134,7 @@ func TestUpdateApprovalStatusNoPermission(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, linkRepo)
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected permission error, got nil")
 	}
@@ -146,7 +148,7 @@ func TestUpdateApprovalStatusInvalidStatus(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
@@ -154,12 +156,12 @@ func TestUpdateApprovalStatusInvalidStatus(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, "unknown")
+	err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, "unknown")
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected error for invalid status, got nil")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningInvalidApprovalStatus) {
-		t.Errorf("UpdateApprovalStatus: expected error code %q, got %v", domain.ErrorCodeCorpSigningInvalidApprovalStatus, err)
+		t.Errorf(msgUpdateApprovalStatusErrCode, domain.ErrorCodeCorpSigningInvalidApprovalStatus, err)
 	}
 	if repo.updateApprovalStatusCalls != 0 {
 		t.Errorf("UpdateApprovalStatus should not be called for invalid status, got %d calls", repo.updateApprovalStatusCalls)
@@ -171,7 +173,7 @@ func TestUpdateApprovalStatusUnchanged(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusApproved,
 			}, nil
 		},
@@ -179,12 +181,12 @@ func TestUpdateApprovalStatusUnchanged(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected unchanged error, got nil")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningApprovalUnchanged) {
-		t.Errorf("UpdateApprovalStatus: expected error code %q, got %v", domain.ErrorCodeCorpSigningApprovalUnchanged, err)
+		t.Errorf(msgUpdateApprovalStatusErrCode, domain.ErrorCodeCorpSigningApprovalUnchanged, err)
 	}
 	if repo.updateApprovalStatusCalls != 0 {
 		t.Errorf("UpdateApprovalStatus should not be called when unchanged, got %d calls", repo.updateApprovalStatusCalls)
@@ -201,7 +203,7 @@ func TestUpdateApprovalStatusFindError(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved); err == nil {
+	if err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusApproved); err == nil {
 		t.Error("UpdateApprovalStatus should propagate Find error")
 	}
 	if repo.updateApprovalStatusCalls != 0 {
@@ -215,7 +217,7 @@ func TestUpdateApprovalStatusRepoUpdateError(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 			}, nil
 		},
@@ -226,7 +228,7 @@ func TestUpdateApprovalStatusRepoUpdateError(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", -1, domain.ApprovalStatusApproved); err == nil {
+	if err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, -1, domain.ApprovalStatusApproved); err == nil {
 		t.Error("UpdateApprovalStatus should propagate UpdateApprovalStatus repo error")
 	}
 	if repo.updateApprovalStatusCalls != 1 {
@@ -239,7 +241,7 @@ func TestUpdateApprovalStatusVersionMismatch(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 				Version:        5,
 			}, nil
@@ -248,12 +250,12 @@ func TestUpdateApprovalStatusVersionMismatch(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", 4, domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, 4, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected version mismatch error, got nil")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningVersionMismatch) {
-		t.Errorf("UpdateApprovalStatus: expected error code %q, got %v", domain.ErrorCodeCorpSigningVersionMismatch, err)
+		t.Errorf(msgUpdateApprovalStatusErrCode, domain.ErrorCodeCorpSigningVersionMismatch, err)
 	}
 	if repo.updateApprovalStatusCalls != 0 {
 		t.Errorf("UpdateApprovalStatus should not be called on version mismatch, got %d calls", repo.updateApprovalStatusCalls)
@@ -265,7 +267,7 @@ func TestUpdateApprovalStatusVersionMatchSucceeds(t *testing.T) {
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 				Version:        5,
 			}, nil
@@ -274,7 +276,7 @@ func TestUpdateApprovalStatusVersionMatchSucceeds(t *testing.T) {
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	if err := s.UpdateApprovalStatus("cm-user", "cs1", 5, domain.ApprovalStatusApproved); err != nil {
+	if err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, 5, domain.ApprovalStatusApproved); err != nil {
 		t.Fatalf("UpdateApprovalStatus with matching version: unexpected error %v", err)
 	}
 	if repo.updateApprovalStatusCalls != 1 {
@@ -287,7 +289,7 @@ func TestUpdateApprovalStatusConcurrentUpdateMapsToVersionMismatch(t *testing.T)
 		findFn: func(index string) (domain.CorpSigning, error) {
 			return domain.CorpSigning{
 				Id:             index,
-				Link:           domain.LinkInfo{Id: "link1"},
+				Link:           domain.LinkInfo{Id: testLinkId},
 				ApprovalStatus: domain.ApprovalStatusPending,
 				Version:        5,
 			}, nil
@@ -299,7 +301,7 @@ func TestUpdateApprovalStatusConcurrentUpdateMapsToVersionMismatch(t *testing.T)
 
 	s := newCorpSigningServiceForApprovalTest(repo, &fakeLinkRepo{})
 
-	err := s.UpdateApprovalStatus("cm-user", "cs1", 5, domain.ApprovalStatusApproved)
+	err := s.UpdateApprovalStatus(testCommunityManagerUserId, testSigningId, 5, domain.ApprovalStatusApproved)
 	if err == nil {
 		t.Fatal("UpdateApprovalStatus: expected concurrent update error, got nil")
 	}

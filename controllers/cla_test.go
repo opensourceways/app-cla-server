@@ -9,6 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+const (
+	routePatternList     = "/:link_id"
+	routePatternTemplate = "/:link_id/:id/template"
+)
+
 func newCLAController(method, pattern string) *CLAController {
 	ctx := beecontext.NewContext()
 
@@ -38,12 +43,12 @@ func TestCLAControllerShouldSkipPermission(t *testing.T) {
 		pattern  string
 		expected bool
 	}{
-		{"List GET /:link_id", http.MethodGet, "/:link_id", false},
+		{"List GET /:link_id", http.MethodGet, routePatternList, false},
 		{"DownloadPDF GET /:link_id/:id", http.MethodGet, "/:link_id/:id", true},
-		{"TemplatePDF GET /:link_id/:id/template", http.MethodGet, "/:link_id/:id/template", false},
+		{"TemplatePDF GET /:link_id/:id/template", http.MethodGet, routePatternTemplate, false},
 		{"DownloadDiffPDF GET /individual/diff/:link_id/:email", http.MethodGet, "/individual/diff/:link_id/:email", true},
-		{"Add POST /:link_id", http.MethodPost, "/:link_id", false},
-		{"Update PUT /:link_id", http.MethodPut, "/:link_id", false},
+		{"Add POST /:link_id", http.MethodPost, routePatternList, false},
+		{"Update PUT /:link_id", http.MethodPut, routePatternList, false},
 		{"Delete DELETE /:link_id/:id", http.MethodDelete, "/:link_id/:id", false},
 		{"DiffPreview POST /:link_id/diff-preview", http.MethodPost, "/:link_id/diff-preview", false},
 	}
@@ -57,7 +62,7 @@ func TestCLAControllerShouldSkipPermission(t *testing.T) {
 }
 
 func TestTokenPayloadNoAccessControllerReturns500(t *testing.T) {
-	ctl := newCLAController(http.MethodGet, "/:link_id/:id/template")
+	ctl := newCLAController(http.MethodGet, routePatternTemplate)
 	ctl.Data = map[interface{}]interface{}{}
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
@@ -69,7 +74,7 @@ func TestTokenPayloadNoAccessControllerReturns500(t *testing.T) {
 }
 
 func TestTokenPayloadWithAccessControllerSucceeds(t *testing.T) {
-	ctl := newCLAController(http.MethodGet, "/:link_id/:id/template")
+	ctl := newCLAController(http.MethodGet, routePatternTemplate)
 	ctl.Data[apiAccessController] = accessController{
 		RemoteAddr: "1.2.3.4",
 		Permission: PermissionOwnerOfOrg,

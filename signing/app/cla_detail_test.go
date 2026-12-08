@@ -60,7 +60,7 @@ func TestCorpCLADetailNotManager(t *testing.T) {
 
 	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
 
-	_, err := s.CorpCLADetail("cm-user", "link1", "0")
+	_, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "0")
 	assert.Error(t, err)
 }
 
@@ -69,7 +69,7 @@ func TestCorpCLADetailCLANotFound(t *testing.T) {
 		findFn: func(linkId string) (domain.Link, error) {
 			return domain.Link{
 				Id:        linkId,
-				Submitter: "cm-user",
+				Submitter: testCommunityManagerUserId,
 				CLAs:      []domain.CLA{},
 			}, nil
 		},
@@ -77,7 +77,7 @@ func TestCorpCLADetailCLANotFound(t *testing.T) {
 
 	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
 
-	_, err := s.CorpCLADetail("cm-user", "link1", "99")
+	_, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "99")
 	assert.Error(t, err)
 }
 
@@ -86,7 +86,7 @@ func TestCorpCLADetailIndividualType(t *testing.T) {
 		findFn: func(linkId string) (domain.Link, error) {
 			return domain.Link{
 				Id:        linkId,
-				Submitter: "cm-user",
+				Submitter: testCommunityManagerUserId,
 				CLAs: []domain.CLA{
 					{
 						Id:       "0",
@@ -100,7 +100,7 @@ func TestCorpCLADetailIndividualType(t *testing.T) {
 
 	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
 
-	_, err := s.CorpCLADetail("cm-user", "link1", "0")
+	_, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "0")
 	assert.Error(t, err)
 }
 
@@ -109,7 +109,7 @@ func TestCorpCLADetailSuccess(t *testing.T) {
 		findFn: func(linkId string) (domain.Link, error) {
 			return domain.Link{
 				Id:        linkId,
-				Submitter: "cm-user",
+				Submitter: testCommunityManagerUserId,
 				CLAs: []domain.CLA{
 					{
 						Id:       "1",
@@ -127,14 +127,14 @@ func TestCorpCLADetailSuccess(t *testing.T) {
 	fakeCla := &fakeCLAServiceForCLADetail{}
 	s := newCLAServiceForDetailTest(linkRepo, fakeCla)
 
-	dto, err := s.CorpCLADetail("cm-user", "link1", "1")
+	dto, err := s.CorpCLADetail(testCommunityManagerUserId, testLinkId, "1")
 	assert.NoError(t, err)
 	assert.Equal(t, "1", dto.Id)
 	assert.Equal(t, "zh", dto.Language)
 	assert.Len(t, dto.Fileds, 1)
 	assert.NotEmpty(t, dto.LocalFile)
 	assert.NotNil(t, fakeCla.localFilePathCalledWith)
-	assert.Equal(t, "link1", fakeCla.localFilePathCalledWith.LinkId)
+	assert.Equal(t, testLinkId, fakeCla.localFilePathCalledWith.LinkId)
 	assert.Equal(t, "1", fakeCla.localFilePathCalledWith.CLAId)
 }
 
@@ -149,14 +149,14 @@ func TestDiffPreviewCLANotManager(t *testing.T) {
 
 	s := newCLAServiceForDetailTest(linkRepo, &fakeCLAServiceForCLADetail{})
 
-	_, _, err := s.DiffPreviewCLA("cm-user", "link1", dp.CreateCLAType("corporation"), dp.CreateLanguage("zh"))
+	_, _, err := s.DiffPreviewCLA(testCommunityManagerUserId, testLinkId, dp.CreateCLAType("corporation"), dp.CreateLanguage("zh"))
 	assert.Error(t, err)
 }
 
 func TestDiffPreviewCLANoExistingCLA(t *testing.T) {
 	linkRepo := &fakeLinkRepo{
 		findFn: func(linkId string) (domain.Link, error) {
-			return domain.Link{Id: linkId, Submitter: "cm-user"}, nil
+			return domain.Link{Id: linkId, Submitter: testCommunityManagerUserId}, nil
 		},
 	}
 
@@ -167,7 +167,7 @@ func TestDiffPreviewCLANoExistingCLA(t *testing.T) {
 	}
 	s := newCLAServiceForDetailTest(linkRepo, fakeCla)
 
-	oldId, oldFile, err := s.DiffPreviewCLA("cm-user", "link1", dp.CreateCLAType("corporation"), dp.CreateLanguage("zh"))
+	oldId, oldFile, err := s.DiffPreviewCLA(testCommunityManagerUserId, testLinkId, dp.CreateCLAType("corporation"), dp.CreateLanguage("zh"))
 	assert.NoError(t, err)
 	assert.Empty(t, oldId)
 	assert.Empty(t, oldFile)
@@ -176,7 +176,7 @@ func TestDiffPreviewCLANoExistingCLA(t *testing.T) {
 func TestDiffPreviewCLAWithExistingCLA(t *testing.T) {
 	linkRepo := &fakeLinkRepo{
 		findFn: func(linkId string) (domain.Link, error) {
-			return domain.Link{Id: linkId, Submitter: "cm-user"}, nil
+			return domain.Link{Id: linkId, Submitter: testCommunityManagerUserId}, nil
 		},
 	}
 
@@ -187,11 +187,11 @@ func TestDiffPreviewCLAWithExistingCLA(t *testing.T) {
 	}
 	s := newCLAServiceForDetailTest(linkRepo, fakeCla)
 
-	oldId, oldFile, err := s.DiffPreviewCLA("cm-user", "link1", dp.CreateCLAType("corporation"), dp.CreateLanguage("zh"))
+	oldId, oldFile, err := s.DiffPreviewCLA(testCommunityManagerUserId, testLinkId, dp.CreateCLAType("corporation"), dp.CreateLanguage("zh"))
 	assert.NoError(t, err)
 	assert.Equal(t, "2", oldId)
 	assert.NotEmpty(t, oldFile)
 	assert.NotNil(t, fakeCla.localFilePathCalledWith)
-	assert.Equal(t, "link1", fakeCla.localFilePathCalledWith.LinkId)
+	assert.Equal(t, testLinkId, fakeCla.localFilePathCalledWith.LinkId)
 	assert.Equal(t, "2", fakeCla.localFilePathCalledWith.CLAId)
 }

@@ -8,6 +8,12 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+const (
+	testCommunityManagerUserId = "cm-user"
+	testSigningId              = "cs1"
+	testLinkId                 = "link1"
+)
+
 func TestMain(m *testing.M) {
 	dp.Init(&dp.Config{
 		MaxLengthOfName:     100,

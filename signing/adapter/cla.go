@@ -143,6 +143,8 @@ func (adapter *claAdatper) isAllowedPDFSource(url string) bool {
 	return false
 }
 
+const errNotAllowedCLAPDFSource = "not allowed cla pdf source"
+
 func (adapter *claAdatper) cmdToAddCLA(userId, linkId string, opt *models.CLACreateOpt) (
 	cmd app.CmdToAddCLA, err error,
 ) {
@@ -150,7 +152,7 @@ func (adapter *claAdatper) cmdToAddCLA(userId, linkId string, opt *models.CLACre
 	cmd.LinkId = linkId
 
 	if !adapter.isAllowedPDFSource(opt.URL) {
-		err = errors.New("not allowed cla pdf source")
+		err = errors.New(errNotAllowedCLAPDFSource)
 
 		return
 	}
@@ -185,7 +187,7 @@ func (adapter *claAdatper) cmdToUpdateCLA(userId, linkId string, opt *models.CLA
 	cmd.LinkId = linkId
 
 	if !adapter.isAllowedPDFSource(opt.URL) {
-		err = errors.New("not allowed cla pdf source")
+		err = errors.New(errNotAllowedCLAPDFSource)
 
 		return
 	}
@@ -336,7 +338,7 @@ func (adapter *claAdatper) DiffPreview(userId, linkId string, opt *models.CLADif
 func (adapter *claAdatper) parseDiffPreviewParams(opt *models.CLADiffPreviewOpt) (dp.CLAType, dp.Language, models.IModelError) {
 	if !adapter.isAllowedPDFSource(opt.URL) {
 		return nil, nil, models.NewModelError(
-			models.ErrNotAllowedCLAPDFSource, errors.New("not allowed cla pdf source"),
+			models.ErrNotAllowedCLAPDFSource, errors.New(errNotAllowedCLAPDFSource),
 		)
 	}
 

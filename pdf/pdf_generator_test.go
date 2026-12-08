@@ -203,3 +203,49 @@ func TestGetPDFGenerator(t *testing.T) {
 		t.Error("expected non-nil generator after init")
 	}
 }
+
+func TestGenCLATemplatePDFConcurrentCallsUseUniqueFiles(t *testing.T) {
+	eng, err := newGeneratorForEnglish()
+	if err != nil {
+		t.Fatalf(msgGeneratorInitFail, err)
+	}
+
+	outDir := t.TempDir()
+	pg := &pdfGenerator{
+		pythonBin: testPythonTrueBin,
+		pdfOutDir: outDir,
+		corp:      []*corpSigningPDF{eng},
+	}
+
+	claFile := filepath.Join(outDir, "dummy_cla.pdf")
+	if err := os.WriteFile(claFile, []byte("%PDF-1.4 dummy"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	const callers = 4
+	results := make(chan string, callers)
+
+	for i := 0; i < callers; i++ {
+		go func() {
+			outfile, err := pg.GenCLATemplatePDF("link1", claFile, "English", []models.CLAField{})
+			if err != nil {
+				t.Errorf("GenCLATemplatePDF failed: %v", err)
+				results <- ""
+				return
+			}
+			results <- outfile
+		}()
+	}
+
+	seen := map[string]bool{}
+	for i := 0; i < callers; i++ {
+		outfile := <-results
+		if outfile == "" {
+			continue
+		}
+		if seen[outfile] {
+			t.Errorf("concurrent calls reused the same outfile: %s", outfile)
+		}
+		seen[outfile] = true
+	}
+}

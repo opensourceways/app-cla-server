@@ -247,7 +247,7 @@ func (s *corpSigningService) List(userId, linkId string) ([]CorpSigningDTO, erro
 			HasAdminAdded:  !item.Admin.IsEmpty(),
 			HasPDFUploaded: item.HasPDF,
 			AdminAddedDate: item.Admin.Date,
-			ApprovalStatus: resolveApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			ApprovalStatus: domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
 		}
 	}
 
@@ -281,7 +281,7 @@ func (s *corpSigningService) ListPage(userId, linkId string, page, pageSize int,
 			HasAdminAdded:  !item.Admin.IsEmpty(),
 			HasPDFUploaded: item.HasPDF,
 			AdminAddedDate: item.Admin.Date,
-			ApprovalStatus: resolveApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			ApprovalStatus: domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
 		}
 	}
 	pageData.Data = dtos
@@ -464,14 +464,4 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 	}
 
 	return nil
-}
-
-func resolveApprovalStatus(status string, adminIsEmpty bool) string {
-	if status != "" {
-		return status
-	}
-	if !adminIsEmpty {
-		return domain.ApprovalStatusApproved
-	}
-	return domain.ApprovalStatusPending
 }

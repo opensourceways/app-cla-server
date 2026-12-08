@@ -312,29 +312,3 @@ func TestUpdateApprovalStatusConcurrentUpdateMapsToVersionMismatch(t *testing.T)
 		t.Errorf("UpdateApprovalStatus should be called once, got %d calls", repo.updateApprovalStatusCalls)
 	}
 }
-
-// ---- resolveApprovalStatus helper ----
-
-func TestResolveApprovalStatusHelper(t *testing.T) {
-	tests := []struct {
-		name       string
-		status     string
-		adminEmpty bool
-		wantStatus string
-	}{
-		{"explicit approved", domain.ApprovalStatusApproved, true, domain.ApprovalStatusApproved},
-		{"explicit rejected", domain.ApprovalStatusRejected, true, domain.ApprovalStatusRejected},
-		{"explicit pending", domain.ApprovalStatusPending, true, domain.ApprovalStatusPending},
-		{"empty with admin → approved", "", false, domain.ApprovalStatusApproved},
-		{"empty without admin → pending", "", true, domain.ApprovalStatusPending},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := resolveApprovalStatus(tt.status, tt.adminEmpty)
-			if got != tt.wantStatus {
-				t.Errorf("resolveApprovalStatus: got %q, want %q", got, tt.wantStatus)
-			}
-		})
-	}
-}

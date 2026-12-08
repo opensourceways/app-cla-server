@@ -121,18 +121,33 @@ func (pg *pdfGenerator) GenCLATemplatePDF(linkID, claFile, claLang string, claFi
 		return "", fmt.Errorf("unknown cla language:%s", claLang)
 	}
 
-	tempPdf := util.GenFilePath(pg.pdfOutDir, genCLATemplateFileName(linkID, "_tmpl"))
-	if err := genTemplateSignaturePDF(corp, claFields, tempPdf); err != nil {
+	// unique file names per call: concurrent exports of different CLAs
+	// under the same link must not overwrite each other's files
+	tempPdf, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_tmpl_*.pdf"))
+	if err != nil {
 		return "", err
 	}
-	defer os.Remove(tempPdf)
+	tempPdfPath := tempPdf.Name()
+	tempPdf.Close()
+	defer os.Remove(tempPdfPath)
 
-	outfile := util.GenFilePath(pg.pdfOutDir, genCLATemplateFileName(linkID, "_template"))
-	if err := appendCorpPDFSignaturePage(pg.pythonBin, claFile, tempPdf, outfile); err != nil {
+	if err := genTemplateSignaturePDF(corp, claFields, tempPdfPath); err != nil {
 		return "", err
 	}
 
-	return outfile, nil
+	outfile, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_template_*.pdf"))
+	if err != nil {
+		return "", err
+	}
+	outfilePath := outfile.Name()
+	outfile.Close()
+
+	if err := appendCorpPDFSignaturePage(pg.pythonBin, claFile, tempPdfPath, outfilePath); err != nil {
+		os.Remove(outfilePath)
+		return "", err
+	}
+
+	return outfilePath, nil
 }
 
 func genTemplateSignaturePDF(c *corpSigningPDF, claFields []models.CLAField, outFile string) error {

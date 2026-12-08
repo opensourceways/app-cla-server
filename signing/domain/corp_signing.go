@@ -85,14 +85,25 @@ func (cs *CorpSigning) PrimaryEmailDomain() string {
 	return cs.Corp.PrimaryEmailDomain
 }
 
+// InferApprovalStatus returns the effective approval status, inferring
+// approved/pending from the admin field for legacy records that predate
+// the approval_status field. It is the single source of this rule.
+func InferApprovalStatus(status string, adminIsEmpty bool) string {
+	if status != "" {
+		return status
+	}
+	if !adminIsEmpty {
+		return ApprovalStatusApproved
+	}
+	return ApprovalStatusPending
+}
+
 func (cs *CorpSigning) IsApproved() bool {
-	return cs.ApprovalStatus == ApprovalStatusApproved ||
-		(cs.ApprovalStatus == "" && !cs.Admin.IsEmpty())
+	return cs.ResolveApprovalStatus() == ApprovalStatusApproved
 }
 
 func (cs *CorpSigning) IsPending() bool {
-	return cs.ApprovalStatus == ApprovalStatusPending ||
-		(cs.ApprovalStatus == "" && cs.Admin.IsEmpty())
+	return cs.ResolveApprovalStatus() == ApprovalStatusPending
 }
 
 func (cs *CorpSigning) IsRejected() bool {
@@ -320,13 +331,7 @@ func (cs *CorpSigning) SetAutoApprove(enabled bool) {
 // where ApprovalStatus is empty, it is inferred from the Admin field:
 // admin present  → approved; admin absent → pending.
 func (cs *CorpSigning) ResolveApprovalStatus() string {
-	if cs.ApprovalStatus != "" {
-		return cs.ApprovalStatus
-	}
-	if !cs.Admin.IsEmpty() {
-		return ApprovalStatusApproved
-	}
-	return ApprovalStatusPending
+	return InferApprovalStatus(cs.ApprovalStatus, cs.Admin.IsEmpty())
 }
 
 // SetApprovalStatus validates and sets the approval status. It rejects

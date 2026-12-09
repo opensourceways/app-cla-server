@@ -48,11 +48,13 @@ type CorporationSigningPageSummary struct {
 type CorporationSigningSummary struct {
 	CorporationSigningBasicInfo
 
-	Id             string `json:"id"`
-	Version        int    `json:"version"`
-	AdminAdded     bool   `json:"admin_added"`
-	PDFUploaded    bool   `json:"pdf_uploaded"`
-	AdminAddedDate string `json:"admin_added_date"`
+	Id              string `json:"id"`
+	Version         int    `json:"version"`
+	AdminAdded      bool   `json:"admin_added"`
+	PDFUploaded     bool   `json:"pdf_uploaded"`
+	AdminAddedDate  string `json:"admin_added_date"`
+	ApprovalStatus  string `json:"approval_status"`
+	RejectionReason string `json:"rejection_reason"`
 }
 
 type CorporationSigningBasicInfo struct {
@@ -92,6 +94,29 @@ func FindPendingAgreements(userId, linkId string) ([]CorporationSigningPendingIt
 // preference of a corporation signing.
 type CorpAutoApprovalOption struct {
 	Enabled bool `json:"enabled"`
+}
+
+// CorpApprovalOption is the request body for approving or rejecting a corp signing.
+type CorpApprovalOption struct {
+	Status  string `json:"status"`
+	Reason  string `json:"reason"`
+	Version *int   `json:"version"`
+}
+
+// CorpApprovalStatusApproved routes to the corp admin creation flow,
+// preserving the legacy manual approval semantics.
+const CorpApprovalStatusApproved = "approved"
+
+// CorpApprovalStatusRejected requires a reason and notifies the applicant.
+const CorpApprovalStatusRejected = "rejected"
+
+func UpdateCorpApprovalStatus(userId, csId string, opt *CorpApprovalOption) IModelError {
+	version := -1
+	if opt.Version != nil {
+		version = *opt.Version
+	}
+
+	return corpSigningAdapterInstance.UpdateApprovalStatus(userId, csId, version, opt.Status, opt.Reason)
 }
 
 // ExportCorpSigningCSV exports the corp signing list as CSV bytes.

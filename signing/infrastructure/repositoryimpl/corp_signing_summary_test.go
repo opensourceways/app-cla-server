@@ -6,6 +6,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/opensourceways/app-cla-server/signing/domain"
 )
 
 // TestCorpSigningFindCorpSummary covers the infrastructure-layer FindCorpSummary,
@@ -156,4 +158,54 @@ func TestCorpSigningFindCorpSummary(t *testing.T) {
 			t.Error("FindCorpSummary should propagate the dao error")
 		}
 	})
+}
+
+func TestCorpSigningPageCondNotCompleted(t *testing.T) {
+	filter, sort := corpSigningPageCond(false)
+
+	or, ok := filter["$or"].([]bson.M)
+	if !ok || len(or) != 3 {
+		t.Fatalf("not-completed filter should be an $or of 3 conditions, got %v", filter)
+	}
+	if or[2][fieldApprovalStatus] != domain.ApprovalStatusRejected {
+		t.Errorf("not-completed should include rejected status, got %v", or[2])
+	}
+
+	if len(sort) != 2 {
+		t.Fatalf("not-completed sort should have 2 stages, got %d: %v", len(sort), sort)
+	}
+	if sort[0].Key != fieldApprovalStatus {
+		t.Errorf("first sort key: got %q, want %q", sort[0].Key, fieldApprovalStatus)
+	}
+	if sort[0].Value != 1 {
+		t.Errorf("approval_status should sort ascending, got %d", sort[0].Value)
+	}
+	if sort[1].Key != fieldDate {
+		t.Errorf("second sort key: got %q, want %q", sort[1].Key, fieldDate)
+	}
+	if sort[1].Value != -1 {
+		t.Errorf("date should sort descending, got %d", sort[1].Value)
+	}
+}
+
+func TestCorpSigningPageCondCompleted(t *testing.T) {
+	filter, sort := corpSigningPageCond(true)
+
+	if filter["admin.id"] == nil {
+		t.Error("completed filter should require admin.id")
+	}
+	ne, ok := filter[fieldApprovalStatus].(bson.M)
+	if !ok || ne["$ne"] != domain.ApprovalStatusRejected {
+		t.Errorf("completed filter should exclude rejected, got %v", filter[fieldApprovalStatus])
+	}
+
+	if len(sort) != 1 {
+		t.Fatalf("completed sort should have 1 stage, got %d: %v", len(sort), sort)
+	}
+	if sort[0].Key != fieldDate {
+		t.Errorf("completed sort key: got %q, want %q", sort[0].Key, fieldDate)
+	}
+	if sort[0].Value != -1 {
+		t.Errorf("completed date should sort descending, got %d", sort[0].Value)
+	}
 }

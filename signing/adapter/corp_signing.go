@@ -160,11 +160,13 @@ func (adapter *corpSigningAdatper) List(userId, linkId string) (
 				CLALanguage:     item.Language,
 				CorporationName: item.CorpName,
 			},
-			Id:             item.Id,
-			Version:        item.Version,
-			AdminAdded:     item.HasAdminAdded,
-			PDFUploaded:    item.HasPDFUploaded,
-			AdminAddedDate: item.AdminAddedDate,
+			Id:              item.Id,
+			Version:         item.Version,
+			AdminAdded:      item.HasAdminAdded,
+			PDFUploaded:     item.HasPDFUploaded,
+			AdminAddedDate:  item.AdminAddedDate,
+			ApprovalStatus:  item.ApprovalStatus,
+			RejectionReason: item.RejectionReason,
 		}
 	}
 
@@ -196,11 +198,13 @@ func (adapter *corpSigningAdatper) ListPage(userId, linkId string, page, pageSiz
 				CLALanguage:     item.Language,
 				CorporationName: item.CorpName,
 			},
-			Id:             item.Id,
-			Version:        item.Version,
-			AdminAdded:     item.HasAdminAdded,
-			PDFUploaded:    item.HasPDFUploaded,
-			AdminAddedDate: item.AdminAddedDate,
+			Id:              item.Id,
+			Version:         item.Version,
+			AdminAdded:      item.HasAdminAdded,
+			PDFUploaded:     item.HasPDFUploaded,
+			AdminAddedDate:  item.AdminAddedDate,
+			ApprovalStatus:  item.ApprovalStatus,
+			RejectionReason: item.RejectionReason,
 		}
 	}
 	pageData.Total = v.Total
@@ -257,6 +261,14 @@ func (adapter *corpSigningAdatper) GetAutoApproval(csId string) (bool, models.IM
 
 func (adapter *corpSigningAdatper) UpdateAutoApproval(csId string, enabled bool) models.IModelError {
 	if err := adapter.s.UpdateAutoApproval(csId, enabled); err != nil {
+		return toModelError(err)
+	}
+
+	return nil
+}
+
+func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, version int, status, reason string) models.IModelError {
+	if err := adapter.s.UpdateApprovalStatus(userId, csId, version, status, reason); err != nil {
 		return toModelError(err)
 	}
 

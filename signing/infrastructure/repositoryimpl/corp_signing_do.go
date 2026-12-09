@@ -10,30 +10,31 @@ import (
 )
 
 const (
-	fieldPDF            = "pdf"
-	fieldRep            = "rep"
-	fieldType           = "type"
-	fieldDate           = "date"
-	fieldCorp           = "corp"
-	fieldName           = "name"
-	fieldLang           = "lang"
-	fieldAdmin          = "admin"
-	fieldEmail          = "email"
-	fieldHasPDF         = "has_pdf"
-	fieldLinkId         = "link_id"
-	fieldDomain         = "domain"
-	fieldDomains        = "domains"
-	fieldDeleted        = "deleted"
-	fieldVersion        = "version"
-	fieldManagers       = "managers"
-	fieldEmployees      = "employees"
-	fieldTriggered      = "triggered"
-	fieldCLANotify      = "cla_notify"
-	fieldClaNotifyCount = "cla_notify_count"
-	fieldClaNotifyTime  = "cla_notify_time"
-	fieldAutoApprove    = "auto_approve_employees"
-	fieldAllInfo        = "info"
-	fieldApprovalStatus = "approval_status"
+	fieldPDF             = "pdf"
+	fieldRep             = "rep"
+	fieldType            = "type"
+	fieldDate            = "date"
+	fieldCorp            = "corp"
+	fieldName            = "name"
+	fieldLang            = "lang"
+	fieldAdmin           = "admin"
+	fieldEmail           = "email"
+	fieldHasPDF          = "has_pdf"
+	fieldLinkId          = "link_id"
+	fieldDomain          = "domain"
+	fieldDomains         = "domains"
+	fieldDeleted         = "deleted"
+	fieldVersion         = "version"
+	fieldManagers        = "managers"
+	fieldEmployees       = "employees"
+	fieldTriggered       = "triggered"
+	fieldCLANotify       = "cla_notify"
+	fieldClaNotifyCount  = "cla_notify_count"
+	fieldClaNotifyTime   = "cla_notify_time"
+	fieldAutoApprove     = "auto_approve_employees"
+	fieldAllInfo         = "info"
+	fieldApprovalStatus  = "approval_status"
+	fieldRejectionReason = "rejection_reason"
 )
 
 func toCorpSigningDO(v *domain.CorpSigning) corpSigningDO {
@@ -51,6 +52,7 @@ func toCorpSigningDO(v *domain.CorpSigning) corpSigningDO {
 		ClaNotifyTime:        v.ClaNotifyTime,
 		AutoApproveEmployees: v.AutoApproveEmployees,
 		ApprovalStatus:       v.ApprovalStatus,
+		RejectionReason:      v.RejectionReason,
 	}
 }
 
@@ -72,6 +74,7 @@ func toCorpSigningDOForMigrate(v *domain.CorpSigning) corpSigningDO {
 		ClaNotifyTime:        v.ClaNotifyTime,
 		AutoApproveEmployees: v.AutoApproveEmployees,
 		ApprovalStatus:       v.ApprovalStatus,
+		RejectionReason:      v.RejectionReason,
 	}
 }
 
@@ -100,6 +103,8 @@ type corpSigningDO struct {
 
 	ApprovalStatus string `bson:"approval_status" json:"approval_status,omitempty"`
 
+	RejectionReason string `bson:"rejection_reason" json:"rejection_reason,omitempty"`
+
 	// uploading pdf or adding email domain will trigger individual signing checking
 	// which will delete the one that belongs to a corp.
 	Triggered bool `bson:"triggered" json:"triggered,omitempty"`
@@ -127,11 +132,13 @@ func (do *corpSigningDO) toCorpSigningSummary() repository.CorpSigningSummary {
 				Language: dp.CreateLanguage(do.Language),
 			},
 		},
-		Admin:          do.Admin.toManager(),
-		HasPDF:         do.HasPDF,
-		CLANotify:      do.ClaNotify,
-		ClaNotifyCount: do.ClaNotifyCount,
-		ClaNotifyTime:  do.ClaNotifyTime,
+		Admin:           do.Admin.toManager(),
+		HasPDF:          do.HasPDF,
+		CLANotify:       do.ClaNotify,
+		ClaNotifyCount:  do.ClaNotifyCount,
+		ClaNotifyTime:   do.ClaNotifyTime,
+		ApprovalStatus:  do.ApprovalStatus,
+		RejectionReason: do.RejectionReason,
 	}
 }
 
@@ -167,6 +174,7 @@ func (do *corpSigningDO) toCorpSigning() domain.CorpSigning {
 		ClaNotifyTime:        do.ClaNotifyTime,
 		AutoApproveEmployees: do.AutoApproveEmployees,
 		ApprovalStatus:       do.ApprovalStatus,
+		RejectionReason:      do.RejectionReason,
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"time"
 
@@ -18,7 +17,7 @@ import (
 var cli *client
 
 func Init(cfg *Config) error {
-	rootPEM, err := ioutil.ReadFile(cfg.CAFile)
+	rootPEM, err := os.ReadFile(cfg.CAFile)
 	err1 := os.Remove(cfg.CAFile)
 	if err2 := util.MultiErrors(err, err1); err2 != nil {
 		return err2

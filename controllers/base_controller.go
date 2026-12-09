@@ -2,7 +2,7 @@ package controllers
 
 import (
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"strings"
 
@@ -95,7 +95,7 @@ func (ctl *baseController) readInputFile(fileName string, maxSize int, fileType 
 	}
 	defer f.Close()
 
-	data, err := ioutil.ReadAll(f)
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return nil, newFailedApiResult(500, errSystemError, err)
 	}
@@ -113,6 +113,12 @@ func (ctl *baseController) readInputFile(fileName string, maxSize int, fileType 
 
 func (ctl *baseController) downloadFile(path string) {
 	ctl.Ctx.Output.Download(path)
+}
+
+// previewFile serves a file inline for browser rendering, unlike downloadFile
+// which sends it as an attachment.
+func (ctl *baseController) previewFile(path string) {
+	http.ServeFile(ctl.Ctx.ResponseWriter, ctl.Ctx.Request, path)
 }
 
 func (ctl *baseController) redirect(webRedirectDir string) {

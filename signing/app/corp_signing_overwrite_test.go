@@ -13,7 +13,18 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/vcservice"
 )
 
-const testRepEmail = "rep@test.com"
+const (
+	testRepEmail = "rep@test.com"
+
+	testOverwriteCorpName = "TestCorp"
+	testOldRepName        = "OldRep"
+	errVersionMismatch    = "version mismatch"
+
+	msgAddNotCalled       = "Add should not be called, got %d"
+	msgUpdateAppNotCalled = "UpdateApplication should not be called, got %d"
+
+	msgUpdateAppCalls = "UpdateApplication calls: got %d, want 1"
+)
 
 func assertSignNoError(t *testing.T, err error) {
 	t.Helper()
@@ -88,10 +99,10 @@ func newCorpSigningServiceForSignTest(
 func makeSignCmd() *CmdToSignCorpCLA {
 	return &CmdToSignCorpCLA{
 		Link: domain.LinkInfo{
-			Id:      "link1",
+			Id:      testLinkId,
 			CLAInfo: domain.CLAInfo{CLAId: "cla1", Language: dp.CreateLanguage("en")},
 		},
-		CorpName:         dp.CreateCorpName("TestCorp"),
+		CorpName:         dp.CreateCorpName(testOverwriteCorpName),
 		Rep:              domain.Representative{Name: dp.CreateName("Rep"), EmailAddr: dp.CreateEmailAddr(testRepEmail)},
 		AllSingingInfo:   domain.AllSingingInfo{"f1": "v1"},
 		VerificationCode: "123456",
@@ -104,11 +115,11 @@ func pendingCorpSigning() domain.CorpSigning {
 		Date:    "2024-01-01",
 		Version: 1,
 		Link: domain.LinkInfo{
-			Id:      "link1",
+			Id:      testLinkId,
 			CLAInfo: domain.CLAInfo{CLAId: "cla-old", Language: dp.CreateLanguage("zh")},
 		},
 		Rep: domain.Representative{
-			Name:      dp.CreateName("OldRep"),
+			Name:      dp.CreateName(testOldRepName),
 			EmailAddr: dp.CreateEmailAddr(testRepEmail),
 		},
 		Corp:    domain.NewCorporation(dp.CreateCorpName("OldCorp"), dp.CreateEmailAddr(testRepEmail)),
@@ -122,7 +133,7 @@ func approvedCorpSigning() domain.CorpSigning {
 	cs.Admin = domain.Manager{
 		Id: "admin1",
 		Representative: domain.Representative{
-			Name:      dp.CreateName("OldRep"),
+			Name:      dp.CreateName(testOldRepName),
 			EmailAddr: dp.CreateEmailAddr(testRepEmail),
 		},
 	}
@@ -140,7 +151,7 @@ func legacyApprovedCorpSigning() domain.CorpSigning {
 	cs.Admin = domain.Manager{
 		Id: "admin1",
 		Representative: domain.Representative{
-			Name:      dp.CreateName("OldRep"),
+			Name:      dp.CreateName(testOldRepName),
 			EmailAddr: dp.CreateEmailAddr(testRepEmail),
 		},
 	}
@@ -161,7 +172,7 @@ func TestSignNoHistoryCreatesNew(t *testing.T) {
 		t.Errorf("Add calls: got %d, want 1", repo.addCalls)
 	}
 	if repo.updateAppCalls != 0 {
-		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppNotCalled, repo.updateAppCalls)
 	}
 }
 
@@ -176,13 +187,13 @@ func TestSignPendingDirectlyUpdatesApplication(t *testing.T) {
 
 	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.updateAppCalls != 1 {
-		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppCalls, repo.updateAppCalls)
 	}
 	if repo.addCalls != 0 {
-		t.Errorf("Add should not be called, got %d", repo.addCalls)
+		t.Errorf(msgAddNotCalled, repo.addCalls)
 	}
 	if repo.lastUpdated != nil {
-		if repo.lastUpdated.Corp.Name.CorpName() != "TestCorp" {
+		if repo.lastUpdated.Corp.Name.CorpName() != testOverwriteCorpName {
 			t.Errorf("updated corp name: got %s, want TestCorp", repo.lastUpdated.Corp.Name.CorpName())
 		}
 		if repo.lastUpdated.Rep.Name.Name() != "Rep" {
@@ -215,10 +226,10 @@ func TestSignAlreadyApprovedReturnsAlreadyApproved(t *testing.T) {
 	}
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.addCalls != 0 {
-		t.Errorf("Add should not be called, got %d", repo.addCalls)
+		t.Errorf(msgAddNotCalled, repo.addCalls)
 	}
 	if repo.updateAppCalls != 0 {
-		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppNotCalled, repo.updateAppCalls)
 	}
 }
 
@@ -237,14 +248,14 @@ func TestSignLegacyApprovedByAdminOnlyReturnsAlreadyApproved(t *testing.T) {
 	}
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.addCalls != 0 {
-		t.Errorf("Add should not be called, got %d", repo.addCalls)
+		t.Errorf(msgAddNotCalled, repo.addCalls)
 	}
 	if repo.updateAppCalls != 0 {
-		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppNotCalled, repo.updateAppCalls)
 	}
 }
 
-func TestSignRejectedReturnsAlreadyApproved(t *testing.T) {
+func TestSignRejectedCorpSigningCanBeResubmitted(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},
 		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -253,16 +264,15 @@ func TestSignRejectedReturnsAlreadyApproved(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd())
-	if err == nil {
-		t.Fatal("Sign: expected error for rejected application")
-	}
-	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.addCalls != 0 {
-		t.Errorf("Add should not be called, got %d", repo.addCalls)
+		t.Errorf(msgAddNotCalled, repo.addCalls)
 	}
-	if repo.updateAppCalls != 0 {
-		t.Errorf("UpdateApplication should not be called, got %d", repo.updateAppCalls)
+	if repo.updateAppCalls != 1 {
+		t.Errorf(msgUpdateAppCalls, repo.updateAppCalls)
+	}
+	if repo.lastUpdated.ApprovalStatus != domain.ApprovalStatusPending {
+		t.Errorf("resubmission should reset approval status to pending, got %q", repo.lastUpdated.ApprovalStatus)
 	}
 }
 
@@ -309,7 +319,7 @@ func TestSignUpdateApplicationErrorPropagates(t *testing.T) {
 			return pendingCorpSigning(), true, nil
 		},
 		updateAppFn: func(cs *domain.CorpSigning) error {
-			return commonRepo.NewErrorConcurrentUpdating(errors.New("version mismatch"))
+			return commonRepo.NewErrorConcurrentUpdating(errors.New(errVersionMismatch))
 		},
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
@@ -330,7 +340,7 @@ func TestSignConcurrentUpdateApprovedReturnsAlreadyApproved(t *testing.T) {
 			return pendingCorpSigning(), true, nil
 		},
 		updateAppFn: func(cs *domain.CorpSigning) error {
-			return commonRepo.NewErrorConcurrentUpdating(errors.New("version mismatch"))
+			return commonRepo.NewErrorConcurrentUpdating(errors.New(errVersionMismatch))
 		},
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
@@ -341,7 +351,32 @@ func TestSignConcurrentUpdateApprovedReturnsAlreadyApproved(t *testing.T) {
 	}
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.updateAppCalls != 1 {
-		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppCalls, repo.updateAppCalls)
+	}
+}
+
+func TestSignConcurrentUpdateRejectedPropagatesError(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{
+			findFn: func(index string) (domain.CorpSigning, error) {
+				return rejectedCorpSigning(), nil
+			},
+		},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+		updateAppFn: func(cs *domain.CorpSigning) error {
+			return commonRepo.NewErrorConcurrentUpdating(errors.New(errVersionMismatch))
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	err := s.Sign(makeSignCmd())
+	if err == nil {
+		t.Fatal("Sign: expected error for concurrent update with rejected status")
+	}
+	if !commonRepo.IsErrorConcurrentUpdating(err) {
+		t.Errorf("rejected latest should propagate concurrent updating error, got %v", err)
 	}
 }
 
@@ -356,7 +391,7 @@ func TestSignConcurrentUpdateStillPendingPropagatesError(t *testing.T) {
 			return pendingCorpSigning(), true, nil
 		},
 		updateAppFn: func(cs *domain.CorpSigning) error {
-			return commonRepo.NewErrorConcurrentUpdating(errors.New("version mismatch"))
+			return commonRepo.NewErrorConcurrentUpdating(errors.New(errVersionMismatch))
 		},
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
@@ -420,10 +455,10 @@ func TestSignPendingNoConflictChecksNameThenUpdates(t *testing.T) {
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
 	assertSignNoError(t, s.Sign(makeSignCmd()))
-	if nameCheckArgs.linkId != "link1" {
+	if nameCheckArgs.linkId != testLinkId {
 		t.Errorf("name check linkId: got %s, want link1", nameCheckArgs.linkId)
 	}
-	if nameCheckArgs.corpName != "TestCorp" {
+	if nameCheckArgs.corpName != testOverwriteCorpName {
 		t.Errorf("name check corpName: got %s, want TestCorp", nameCheckArgs.corpName)
 	}
 	if nameCheckArgs.corpDomain != "test.com" {

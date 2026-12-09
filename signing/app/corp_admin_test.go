@@ -60,13 +60,18 @@ func (f *fakeCorpAdminUserService) Remove(ids []string) {
 	}
 }
 
+const (
+	msgExpectedErrorCodeFmt = "expected error code %q, got %v"
+	msgAddAdminCalls        = "AddAdmin calls: got %d, want 1"
+)
+
 func corpAdminPendingCS() domain.CorpSigning {
 	return domain.CorpSigning{
-		Id:             "cs1",
+		Id:             testSigningId,
 		Version:        3,
 		HasPDF:         true,
 		ApprovalStatus: domain.ApprovalStatusPending,
-		Link:           domain.LinkInfo{Id: "link1"},
+		Link:           domain.LinkInfo{Id: testLinkId},
 		Rep: domain.Representative{
 			Name:      dp.CreateName("Rep"),
 			EmailAddr: dp.CreateEmailAddr("rep@test.com"),
@@ -96,12 +101,12 @@ func TestCorpAdminAddVersionMatchSucceeds(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 3)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 3)
 	if err != nil {
 		t.Fatalf("Add with matching version: unexpected error %v", err)
 	}
 	if repo.addAdminCalls != 1 {
-		t.Errorf("AddAdmin calls: got %d, want 1", repo.addAdminCalls)
+		t.Errorf(msgAddAdminCalls, repo.addAdminCalls)
 	}
 }
 
@@ -118,12 +123,12 @@ func TestCorpAdminAddVersionMismatchReturnsError(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 2)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 2)
 	if err == nil {
 		t.Fatal("Add with mismatched version: expected error, got nil")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningVersionMismatch) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCorpSigningVersionMismatch, err)
+		t.Errorf(msgExpectedErrorCodeFmt, domain.ErrorCodeCorpSigningVersionMismatch, err)
 	}
 	if repo.addAdminCalls != 0 {
 		t.Errorf("AddAdmin should not be called on version mismatch, got %d calls", repo.addAdminCalls)
@@ -143,7 +148,7 @@ func TestCorpAdminAddWrongUserWithStaleVersionReturnsPermissionError(t *testing.
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("wrong-user", "cs1", 2)
+	_, _, err := s.Add("wrong-user", testSigningId, 2)
 	if err == nil {
 		t.Fatal("Add with wrong user and stale version: expected error, got nil")
 	}
@@ -169,12 +174,12 @@ func TestCorpAdminAddVersionNegativeSkipsCheck(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", -1)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, -1)
 	if err != nil {
 		t.Fatalf("Add with version=-1 (not provided): unexpected error %v", err)
 	}
 	if repo.addAdminCalls != 1 {
-		t.Errorf("AddAdmin calls: got %d, want 1", repo.addAdminCalls)
+		t.Errorf(msgAddAdminCalls, repo.addAdminCalls)
 	}
 }
 
@@ -189,7 +194,7 @@ func TestCorpAdminAddFindErrorPropagates(t *testing.T) {
 	}
 	s := newCorpAdminService(repo, &fakeLinkRepo{}, &fakeCorpAdminUserService{})
 
-	_, _, err := s.Add("cm-user", "cs1", 3)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 3)
 	if err == nil {
 		t.Error("Add should propagate Find error")
 	}
@@ -213,12 +218,12 @@ func TestCorpAdminAddVersionZeroWithZeroDBVersionSucceeds(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 0)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 0)
 	if err != nil {
 		t.Fatalf("Add with version=0 matching DB version=0: unexpected error %v", err)
 	}
 	if repo.addAdminCalls != 1 {
-		t.Errorf("AddAdmin calls: got %d, want 1", repo.addAdminCalls)
+		t.Errorf(msgAddAdminCalls, repo.addAdminCalls)
 	}
 }
 
@@ -235,12 +240,12 @@ func TestCorpAdminAddVersionZeroWithNonZeroDBVersionReturnsError(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 0)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 0)
 	if err == nil {
 		t.Fatal("Add with version=0 but DB version=3: expected error, got nil")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeCorpSigningVersionMismatch) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCorpSigningVersionMismatch, err)
+		t.Errorf(msgExpectedErrorCodeFmt, domain.ErrorCodeCorpSigningVersionMismatch, err)
 	}
 }
 
@@ -259,7 +264,7 @@ func TestCorpAdminAddNoPDFReturnsCanSetAdminError(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 3)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 3)
 	if err == nil {
 		t.Fatal("Add without PDF: expected CanSetAdmin error")
 	}
@@ -281,12 +286,12 @@ func TestCorpAdminAddWrongUserReturnsNoPermission(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("wrong-user", "cs1", 3)
+	_, _, err := s.Add("wrong-user", testSigningId, 3)
 	if err == nil {
 		t.Fatal("Add with wrong user: expected no permission error")
 	}
 	if !domain.IsErrorOf(err, domain.ErrorCodeNoPermission) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeNoPermission, err)
+		t.Errorf(msgExpectedErrorCodeFmt, domain.ErrorCodeNoPermission, err)
 	}
 	if repo.addAdminCalls != 0 {
 		t.Errorf("AddAdmin should not be called on permission error, got %d", repo.addAdminCalls)
@@ -309,12 +314,12 @@ func TestCorpAdminAddAdminErrorCallsUserRemove(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 3)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 3)
 	if err == nil {
 		t.Fatal("Add with AddAdmin error: expected error")
 	}
 	if repo.addAdminCalls != 1 {
-		t.Errorf("AddAdmin calls: got %d, want 1", repo.addAdminCalls)
+		t.Errorf(msgAddAdminCalls, repo.addAdminCalls)
 	}
 	if userSvc.removeCalls != 1 {
 		t.Errorf("userService.Remove should be called on AddAdmin failure, got %d calls", userSvc.removeCalls)
@@ -338,7 +343,7 @@ func TestCorpAdminAddUserServiceAddErrorPropagates(t *testing.T) {
 
 	s := newCorpAdminService(repo, linkRepo, userSvc)
 
-	_, _, err := s.Add("cm-user", "cs1", 3)
+	_, _, err := s.Add(testCommunityManagerUserId, testSigningId, 3)
 	if err == nil {
 		t.Fatal("Add with userService.Add error: expected error")
 	}

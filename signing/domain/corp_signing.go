@@ -57,6 +57,9 @@ type CorpSigning struct {
 
 	ApprovalStatus string // 企业法人申请审批状态: pending/approved/rejected。
 	// 历史记录无此字段时为空，通过 Admin 非空兼容判断为 approved。
+
+	// RejectionReason 是最近一次审批拒绝的原因；仅 rejected 状态非空。
+	RejectionReason string
 }
 
 func (cs *CorpSigning) CorpName() dp.CorpName {
@@ -85,14 +88,25 @@ func (cs *CorpSigning) PrimaryEmailDomain() string {
 	return cs.Corp.PrimaryEmailDomain
 }
 
+// InferApprovalStatus returns the effective approval status, inferring
+// approved/pending from the admin field for legacy records that predate
+// the approval_status field. It is the single source of this rule.
+func InferApprovalStatus(status string, adminIsEmpty bool) string {
+	if status != "" {
+		return status
+	}
+	if !adminIsEmpty {
+		return ApprovalStatusApproved
+	}
+	return ApprovalStatusPending
+}
+
 func (cs *CorpSigning) IsApproved() bool {
-	return cs.ApprovalStatus == ApprovalStatusApproved ||
-		(cs.ApprovalStatus == "" && !cs.Admin.IsEmpty())
+	return cs.ResolveApprovalStatus() == ApprovalStatusApproved
 }
 
 func (cs *CorpSigning) IsPending() bool {
-	return cs.ApprovalStatus == ApprovalStatusPending ||
-		(cs.ApprovalStatus == "" && cs.Admin.IsEmpty())
+	return cs.ResolveApprovalStatus() == ApprovalStatusPending
 }
 
 func (cs *CorpSigning) IsRejected() bool {
@@ -316,6 +330,41 @@ func (cs *CorpSigning) SetAutoApprove(enabled bool) {
 	cs.AutoApproveEmployees = enabled
 }
 
+// ResolveApprovalStatus returns the effective approval status. For old data
+// where ApprovalStatus is empty, it is inferred from the Admin field:
+// admin present  → approved; admin absent → pending.
+func (cs *CorpSigning) ResolveApprovalStatus() string {
+	return InferApprovalStatus(cs.ApprovalStatus, cs.Admin.IsEmpty())
+}
+
+// SetApprovalStatus validates and sets the approval status. It rejects
+// unknown values and no-op transitions. The reason is recorded only for
+// rejected and cleared otherwise. A negative version skips the
+// version-consistency check.
+func (cs *CorpSigning) SetApprovalStatus(version int, status, reason string) error {
+	switch status {
+	case ApprovalStatusApproved, ApprovalStatusRejected, ApprovalStatusPending:
+	default:
+		return NewDomainError(ErrorCodeCorpSigningInvalidApprovalStatus)
+	}
+
+	if version >= 0 && version != cs.Version {
+		return NewDomainError(ErrorCodeCorpSigningVersionMismatch)
+	}
+
+	if cs.ApprovalStatus == status {
+		return NewDomainError(ErrorCodeCorpSigningApprovalUnchanged)
+	}
+
+	cs.ApprovalStatus = status
+	cs.RejectionReason = ""
+	if status == ApprovalStatusRejected {
+		cs.RejectionReason = reason
+	}
+
+	return nil
+}
+
 func (cs *CorpSigning) SetLatestClaId(latestClaId string) error {
 	if cs.HasSignedCLA(latestClaId) {
 		return NewDomainError(ErrorCodeCorpSigningCLAIsLatest)
@@ -377,4 +426,5 @@ func (cs *CorpSigning) OverwriteApplication(
 	cs.Date = time.Now().Format(time.DateOnly)
 	cs.HasPDF = false
 	cs.ApprovalStatus = ApprovalStatusPending
+	cs.RejectionReason = ""
 }

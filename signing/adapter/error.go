@@ -63,6 +63,12 @@ func codeMap(code string) models.ModelErrCode {
 	case domain.ErrorCodeCorpSigningAlreadyApproved:
 		return models.ErrCorpSigningAlreadyApproved
 
+	case domain.ErrorCodeCorpSigningApprovalUnchanged:
+		return models.ErrCorpSigningApprovalUnchanged
+
+	case domain.ErrorCodeCorpSigningInvalidApprovalStatus:
+		return models.ErrBadRequestParameter
+
 	case domain.ErrorCodeCorpSigningVersionMismatch:
 		return models.ErrCorpSigningVersionMismatch
 
@@ -132,6 +138,9 @@ func codeMap(code string) models.ModelErrCode {
 
 	case domain.ErrorCodeCLACanNotRemove:
 		return models.ErrCLAIsUsed
+
+	case domain.ErrorCodeCLANotCorp:
+		return models.ErrCLANotCorp
 
 	// link
 	case domain.ErrorCodeLinkNotExists:

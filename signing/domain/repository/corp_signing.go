@@ -6,17 +6,19 @@ import (
 )
 
 type CorpSigningSummary struct {
-	Id             string
-	Version        int
-	Date           string
-	HasPDF         bool
-	CLANotify      string
-	ClaNotifyCount int
-	ClaNotifyTime  int64
-	Link           domain.LinkInfo
-	Rep            domain.Representative
-	Corp           domain.Corporation
-	Admin          domain.Manager
+	Id              string
+	Version         int
+	Date            string
+	HasPDF          bool
+	CLANotify       string
+	ClaNotifyCount  int
+	ClaNotifyTime   int64
+	ApprovalStatus  string
+	RejectionReason string
+	Link            domain.LinkInfo
+	Rep             domain.Representative
+	Corp            domain.Corporation
+	Admin           domain.Manager
 }
 
 type EmployeeSigningSummary struct {
@@ -74,6 +76,7 @@ type CorpSigning interface {
 	HasSignedCLA(*domain.CLAIndex, dp.CLAType) (bool, error)
 	UpdateClaId(cs *domain.CorpSigning) error
 	UpdateAutoApprove(cs *domain.CorpSigning) error
+	UpdateApprovalStatus(cs *domain.CorpSigning) error
 	FindPendingAgreements(linkId string) ([]CorpSigningSummary, error)
 	SetPendingCLAForLink(linkId, newClaId string) error
 }

@@ -448,4 +448,102 @@ func TestOverwriteApplicationPreservesAdminAndId(t *testing.T) {
 	if cs.Id != "cs1" {
 		t.Errorf("Id should be preserved: got %s, want cs1", cs.Id)
 	}
+	if cs.ApprovalStatus != ApprovalStatusPending {
+		t.Errorf("ApprovalStatus should be reset to pending: got %q, want %q", cs.ApprovalStatus, ApprovalStatusPending)
+	}
+}
+
+func TestResolveApprovalStatus(t *testing.T) {
+	tests := []struct {
+		name       string
+		status     string
+		adminId    string
+		wantStatus string
+	}{
+		{"explicit approved", ApprovalStatusApproved, "", ApprovalStatusApproved},
+		{"explicit rejected", ApprovalStatusRejected, "", ApprovalStatusRejected},
+		{"explicit pending", ApprovalStatusPending, "", ApprovalStatusPending},
+		{"empty with admin → approved", "", "admin1", ApprovalStatusApproved},
+		{"empty without admin → pending", "", "", ApprovalStatusPending},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{
+				ApprovalStatus: tt.status,
+				Admin:          Manager{Id: tt.adminId},
+			}
+			got := cs.ResolveApprovalStatus()
+			if got != tt.wantStatus {
+				t.Errorf("ResolveApprovalStatus: got %q, want %q", got, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestSetApprovalStatusValid(t *testing.T) {
+	tests := []struct {
+		name      string
+		current   string
+		newStatus string
+		version   int
+		csVersion int
+	}{
+		{"pending → approved", ApprovalStatusPending, ApprovalStatusApproved, -1, 0},
+		{"approved → rejected", ApprovalStatusApproved, ApprovalStatusRejected, -1, 0},
+		{"rejected → approved", ApprovalStatusRejected, ApprovalStatusApproved, -1, 0},
+		{"empty → approved", "", ApprovalStatusApproved, -1, 0},
+		{"version match allows", ApprovalStatusPending, ApprovalStatusApproved, 2, 2},
+	}
+
+	// reject records the reason; other transitions clear it
+	reason := ""
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reason = ""
+			if tt.newStatus == ApprovalStatusRejected {
+				reason = "materials incomplete"
+			}
+
+			cs := &CorpSigning{ApprovalStatus: tt.current, Version: tt.csVersion}
+			if err := cs.SetApprovalStatus(tt.version, tt.newStatus, reason); err != nil {
+				t.Fatalf("SetApprovalStatus: unexpected error %v", err)
+			}
+			if got := cs.RejectionReason; got != reason {
+				t.Errorf("RejectionReason: got %q, want %q", got, reason)
+			}
+			if cs.ApprovalStatus != tt.newStatus {
+				t.Errorf("SetApprovalStatus: got %q, want %q", cs.ApprovalStatus, tt.newStatus)
+			}
+		})
+	}
+}
+
+func TestSetApprovalStatusInvalid(t *testing.T) {
+	tests := []struct {
+		name      string
+		current   string
+		newStatus string
+		version   int
+		csVersion int
+		errCode   string
+	}{
+		{"invalid status", ApprovalStatusPending, "unknown", -1, 0, ErrorCodeCorpSigningInvalidApprovalStatus},
+		{"no-op same status", ApprovalStatusApproved, ApprovalStatusApproved, -1, 0, ErrorCodeCorpSigningApprovalUnchanged},
+		{"version mismatch", ApprovalStatusPending, ApprovalStatusApproved, 1, 2, ErrorCodeCorpSigningVersionMismatch},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cs := &CorpSigning{ApprovalStatus: tt.current, Version: tt.csVersion}
+			err := cs.SetApprovalStatus(tt.version, tt.newStatus, "")
+			if err == nil {
+				t.Fatalf("SetApprovalStatus: expected error, got nil")
+			}
+			if !IsErrorOf(err, tt.errCode) {
+				t.Errorf("SetApprovalStatus: expected error code %q, got %v", tt.errCode, err)
+			}
+		})
+	}
 }

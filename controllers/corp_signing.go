@@ -537,6 +537,63 @@ func (ctl *CorporationSigningController) UpdateAutoApproval() {
 	ctl.sendSuccessResp(action, "successfully")
 }
 
+// @Title UpdateApprovalStatus
+// @Description approve or reject a corp signing; approving also creates the corp admin and notifies it by email
+// @Tags CorpSigning
+// @Accept json
+// @Param  link_id     path  string                          true  "link id"
+// @Param  signing_id  path  string                          true  "corp signing id"
+// @Param  body        body  models.CorpApprovalOption       true  "approval status"
+// @Success 200 {object} controllers.respData
+// @Failure 400 error_parsing_api_body:     parse input parameter failed
+// @Failure 401 missing_token:              token is missing
+// @Failure 402 unknown_token:              token is unknown
+// @Failure 403 expired_token:              token is expired
+// @Failure 404 unauthorized_token:         the permission of token is unmatched
+// @Failure 500 system_error:               system error
+// @router /:link_id/:signing_id/approval [put]
+func (ctl *CorporationSigningController) UpdateApprovalStatus() {
+	action := "community manager updates corp signing approval status"
+	signingID := ctl.GetString(":signing_id")
+
+	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
+	if fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	status, reason, version, fr := parseCorpApprovalOption(ctl.Ctx.Input.RequestBody)
+	if fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	auditLog := "community manager set corp signing approval to " + status + ", signing id: " + signingID
+	if reason != "" {
+		auditLog += ", reason: " + reason
+	}
+
+	if status == models.CorpApprovalStatusApproved {
+		if ctl.createCorpAdminAndNotify(pl.UserId, signingID, version, action) {
+			ctl.addOperationLog(pl.UserId, auditLog, 200)
+		}
+		return
+	}
+
+	opt := models.CorpApprovalOption{Status: status, Reason: reason}
+	if version >= 0 {
+		opt.Version = &version
+	}
+	if merr := models.UpdateCorpApprovalStatus(pl.UserId, signingID, &opt); merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	ctl.addOperationLog(pl.UserId, auditLog, 200)
+
+	ctl.sendSuccessResp(action, "successfully")
+}
+
 func (ctl *CorporationSigningController) sendAutoApprovalEmail(linkId, signingId, direction string, enabled bool) {
 	orgInfo, merr := models.GetLink(linkId)
 	if merr != nil {
@@ -595,4 +652,41 @@ func parseCorpAutoApprovalOption(body []byte) (bool, *failedApiResult) {
 		)
 	}
 	return *opt.Enabled, nil
+}
+
+func parseCorpApprovalOption(body []byte) (string, string, int, *failedApiResult) {
+	var opt struct {
+		Status  *string `json:"status"`
+		Reason  *string `json:"reason"`
+		Version *int    `json:"version"`
+	}
+	if fr := fetchInputPayloadData(body, &opt); fr != nil {
+		return "", "", -1, fr
+	}
+	if opt.Status == nil || *opt.Status == "" {
+		return "", "", -1, newFailedApiResult(
+			400, errParsingApiBody,
+			fmt.Errorf("missing required field: status"),
+		)
+	}
+
+	if *opt.Status == models.CorpApprovalStatusRejected &&
+		(opt.Reason == nil || *opt.Reason == "") {
+		return "", "", -1, newFailedApiResult(
+			400, errParsingApiBody,
+			fmt.Errorf("missing required field: reason"),
+		)
+	}
+
+	reason := ""
+	if opt.Reason != nil {
+		reason = *opt.Reason
+	}
+
+	version := -1
+	if opt.Version != nil {
+		version = *opt.Version
+	}
+
+	return *opt.Status, reason, version, nil
 }

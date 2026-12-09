@@ -8,6 +8,7 @@ import (
 
 type IPDFGenerator interface {
 	GenPDFForCorporationSigning(linkID, claFile string, signing *models.CorporationSigning, claFields []models.CLAField) (string, error)
+	GenCLATemplatePDF(linkID, claFile, claLang string, claFields []models.CLAField) (string, error)
 }
 
 var generator *pdfGenerator
@@ -37,6 +38,9 @@ func InitPDFGenerator(cfg *Config) error {
 }
 
 func GetPDFGenerator() IPDFGenerator {
+	if generator == nil {
+		return nil
+	}
 	return generator
 }
 

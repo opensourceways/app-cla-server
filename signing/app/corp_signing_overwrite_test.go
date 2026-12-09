@@ -253,7 +253,7 @@ func TestSignLegacyApprovedByAdminOnlyReturnsAlreadyApproved(t *testing.T) {
 	}
 }
 
-func TestSignRejectedReturnsAlreadyApproved(t *testing.T) {
+func TestSignRejectedCorpSigningCanBeResubmitted(t *testing.T) {
 	repo := &fakeCorpSigningRepoForOverwrite{
 		fakeCorpSigningRepo: fakeCorpSigningRepo{},
 		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -262,16 +262,15 @@ func TestSignRejectedReturnsAlreadyApproved(t *testing.T) {
 	}
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
-	err := s.Sign(makeSignCmd())
-	if err == nil {
-		t.Fatal("Sign: expected error for rejected application")
-	}
-	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
+	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.addCalls != 0 {
 		t.Errorf(msgAddNotCalled, repo.addCalls)
 	}
-	if repo.updateAppCalls != 0 {
-		t.Errorf(msgUpdateAppNotCalled, repo.updateAppCalls)
+	if repo.updateAppCalls != 1 {
+		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+	}
+	if repo.lastUpdated.ApprovalStatus != domain.ApprovalStatusPending {
+		t.Errorf("resubmission should reset approval status to pending, got %q", repo.lastUpdated.ApprovalStatus)
 	}
 }
 
@@ -351,6 +350,31 @@ func TestSignConcurrentUpdateApprovedReturnsAlreadyApproved(t *testing.T) {
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.updateAppCalls != 1 {
 		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+	}
+}
+
+func TestSignConcurrentUpdateRejectedPropagatesError(t *testing.T) {
+	repo := &fakeCorpSigningRepoForOverwrite{
+		fakeCorpSigningRepo: fakeCorpSigningRepo{
+			findFn: func(index string) (domain.CorpSigning, error) {
+				return rejectedCorpSigning(), nil
+			},
+		},
+		findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+			return pendingCorpSigning(), true, nil
+		},
+		updateAppFn: func(cs *domain.CorpSigning) error {
+			return commonRepo.NewErrorConcurrentUpdating(errors.New(errVersionMismatch))
+		},
+	}
+	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
+
+	err := s.Sign(makeSignCmd())
+	if err == nil {
+		t.Fatal("Sign: expected error for concurrent update with rejected status")
+	}
+	if !commonRepo.IsErrorConcurrentUpdating(err) {
+		t.Errorf("rejected latest should propagate concurrent updating error, got %v", err)
 	}
 }
 

@@ -81,7 +81,9 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return s.createSigning(cmd)
 	}
 
-	if !existing.IsPending() {
+	// rejected applications may be resubmitted: the overwrite resets the
+	// approval status to pending; only approved ones are final
+	if existing.IsApproved() {
 		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 	}
 
@@ -126,7 +128,7 @@ func (s *corpSigningService) overwriteExisting(existing *domain.CorpSigning, cmd
 
 	if err := s.repo.UpdateApplication(existing); err != nil {
 		if commonRepo.IsErrorConcurrentUpdating(err) {
-			if latest, e := s.repo.Find(existing.Id); e == nil && !latest.IsPending() {
+			if latest, e := s.repo.Find(existing.Id); e == nil && latest.IsApproved() {
 				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
 			}
 		}

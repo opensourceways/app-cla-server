@@ -18,6 +18,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	testPlatformURL     = "http://cla.example.com/sign/"
+	msgUnexpectedErrFmt = "unexpected error: %v"
+)
+
 func newTestImpl() *notifyAdminWatchImpl {
 	return &notifyAdminWatchImpl{
 		config: &NotifyAdminConfig{
@@ -174,7 +179,7 @@ func TestHandleSendEmailAuditLogCorp(t *testing.T) {
 	}
 
 	if err := impl.handleSendEmail(link, corp); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf(msgUnexpectedErrFmt, err)
 	}
 	if fw.sendCount != 1 {
 		t.Fatalf("expected SendSimpleMessage called once, got %d", fw.sendCount)
@@ -195,7 +200,7 @@ func TestHandleSendIndividualEmailAuditLogIndividual(t *testing.T) {
 	defer restore()
 
 	impl := newTestImpl()
-	impl.claPlatformURL = "http://cla.example.com/sign/"
+	impl.claPlatformURL = testPlatformURL
 
 	link := &repository.LinkCLA{
 		Id:  "link1",
@@ -216,7 +221,7 @@ func TestHandleSendIndividualEmailAuditLogIndividual(t *testing.T) {
 	latestCLA := &domain.CLA{Id: "new-cla-id", UpdatedAt: time.Now().Unix()}
 
 	if err := impl.handleSendIndividualEmail(link, is, latestCLA); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf(msgUnexpectedErrFmt, err)
 	}
 	if fw.sendCount != 1 {
 		t.Fatalf("expected SendSimpleMessage called once, got %d", fw.sendCount)
@@ -327,7 +332,7 @@ func TestAuditLogMsgClaNotifyEmailIndividual(t *testing.T) {
 	defer restore()
 
 	impl := newTestImpl()
-	impl.claPlatformURL = "http://cla.example.com/sign/"
+	impl.claPlatformURL = testPlatformURL
 
 	link := &repository.LinkCLA{
 		Id:  "link1",
@@ -387,7 +392,7 @@ func (f *fakeCLAConfirmTokenRepo) Consume(token string) (repository.CLAConfirmTo
 
 func newIndividualEmailCase() (*notifyAdminWatchImpl, *repository.LinkCLA, *domain.IndividualSigning, *domain.CLA) {
 	impl := newTestImpl()
-	impl.claPlatformURL = "http://cla.example.com/sign/"
+	impl.claPlatformURL = testPlatformURL
 	impl.config.SendEmailInterval = 0
 
 	link := &repository.LinkCLA{
@@ -422,7 +427,7 @@ func TestHandleSendIndividualEmailWithConfirmToken(t *testing.T) {
 	impl.claConfirmToken = &fakeCLAConfirmTokenRepo{token: "testtoken"}
 
 	if err := impl.handleSendIndividualEmail(link, is, latestCLA); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf(msgUnexpectedErrFmt, err)
 	}
 
 	if fw.sendCount != 1 {
@@ -477,24 +482,30 @@ func TestGenCLAConfirmURL(t *testing.T) {
 	impl.claConfirmToken = fake
 
 	url, days := impl.genCLAConfirmURL(link, is, latestCLA)
-	if url != "http://cla.example.com/confirm-cla/link1?t=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
-		t.Fatalf("unexpected confirm url: %s", url)
-	}
-	if days != 7 {
-		t.Fatalf("valid days = %d, want 7", days)
-	}
-	if len(fake.addedLinkIds) != 1 || fake.addedLinkIds[0] != "link1" {
-		t.Fatalf("unexpected link ids: %v", fake.addedLinkIds)
-	}
-	if len(fake.addedEmails) != 1 || fake.addedEmails[0] != "alice@example.com" {
-		t.Fatalf("unexpected emails: %v", fake.addedEmails)
-	}
-	if len(fake.addedClaIds) != 1 || fake.addedClaIds[0] != "new-cla-id" {
-		t.Fatalf("unexpected cla ids: %v", fake.addedClaIds)
-	}
-	if len(fake.addedTTLs) != 1 || fake.addedTTLs[0] != 604800*time.Second {
-		t.Fatalf("unexpected ttls: %v", fake.addedTTLs)
-	}
+
+	t.Run("confirm url and validity days", func(t *testing.T) {
+		if url != "http://cla.example.com/confirm-cla/link1?t=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
+			t.Fatalf("unexpected confirm url: %s", url)
+		}
+		if days != 7 {
+			t.Fatalf("valid days = %d, want 7", days)
+		}
+	})
+
+	t.Run("token generation parameters", func(t *testing.T) {
+		if len(fake.addedLinkIds) != 1 || fake.addedLinkIds[0] != "link1" {
+			t.Fatalf("unexpected link ids: %v", fake.addedLinkIds)
+		}
+		if len(fake.addedEmails) != 1 || fake.addedEmails[0] != "alice@example.com" {
+			t.Fatalf("unexpected emails: %v", fake.addedEmails)
+		}
+		if len(fake.addedClaIds) != 1 || fake.addedClaIds[0] != "new-cla-id" {
+			t.Fatalf("unexpected cla ids: %v", fake.addedClaIds)
+		}
+		if len(fake.addedTTLs) != 1 || fake.addedTTLs[0] != 604800*time.Second {
+			t.Fatalf("unexpected ttls: %v", fake.addedTTLs)
+		}
+	})
 }
 
 // TestGenCLAConfirmURLNilRepo 未注入令牌仓储（nil）时应降级为空链接，不 panic。

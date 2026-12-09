@@ -13,6 +13,8 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/repository"
 )
 
+const testAliceEmail = "alice@example.com"
+
 // ---- fakes ----
 
 type fakeCLAConfirmToken struct {
@@ -107,7 +109,7 @@ func signedIndividual(claId string) domain.IndividualSigning {
 			},
 		},
 		Rep: domain.Representative{
-			EmailAddr: dp.CreateEmailAddr("alice@example.com"),
+			EmailAddr: dp.CreateEmailAddr(testAliceEmail),
 		},
 	}
 }
@@ -118,7 +120,38 @@ func TestConfirmByTokenSuccess(t *testing.T) {
 	token := &fakeCLAConfirmToken{
 		payload: repository.CLAConfirmTokenPayload{
 			LinkId:   "link1",
-			Email:    "alice@example.com",
+			Email:    testAliceEmail,
+			NewCLAId: "8",
+		},
+	}
+	repo := &fakeIndividualSigningRepo{sign: signedIndividual("7")}
+	cla := &fakeCLAService{claId: "9"}
+	linkRepo := &fakeLinkRepoForConfirm{link: domain.Link{Id: "link1", Org: domain.OrgInfo{Alias: "openeuler"}}}
+
+	_, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+	if err != nil {
+		t.Fatalf("ConfirmByToken failed: %v", err)
+	}
+
+	if !repo.saveCalled {
+		t.Fatal("SaveNewCLA was not called")
+	}
+	if repo.saved.Link.CLAId != "9" {
+		t.Fatalf("saved cla id = %s, want the latest one (9)", repo.saved.Link.CLAId)
+	}
+
+	// the agree log must be appended
+	logs := repo.saved.Logs
+	if len(logs) == 0 || logs[len(logs)-1].Action != "agree" || logs[len(logs)-1].ClaId != "9" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+}
+
+func TestConfirmByTokenSuccessResultDTO(t *testing.T) {
+	token := &fakeCLAConfirmToken{
+		payload: repository.CLAConfirmTokenPayload{
+			LinkId:   "link1",
+			Email:    testAliceEmail,
 			NewCLAId: "8",
 		},
 	}
@@ -129,13 +162,6 @@ func TestConfirmByTokenSuccess(t *testing.T) {
 	dto, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
 	if err != nil {
 		t.Fatalf("ConfirmByToken failed: %v", err)
-	}
-
-	if !repo.saveCalled {
-		t.Fatal("SaveNewCLA was not called")
-	}
-	if repo.saved.Link.CLAId != "9" {
-		t.Fatalf("saved cla id = %s, want the latest one (9)", repo.saved.Link.CLAId)
 	}
 
 	if dto.Result != "confirmed" {
@@ -149,12 +175,6 @@ func TestConfirmByTokenSuccess(t *testing.T) {
 	}
 	if dto.LinkId != "link1" || dto.ClaId != "9" {
 		t.Fatalf("audit context = %+v", dto)
-	}
-
-	// the agree log must be appended
-	logs := repo.saved.Logs
-	if len(logs) == 0 || logs[len(logs)-1].Action != "agree" || logs[len(logs)-1].ClaId != "9" {
-		t.Fatalf("unexpected logs: %+v", logs)
 	}
 }
 
@@ -198,7 +218,7 @@ func TestConfirmByTokenRepoErrorPassesThrough(t *testing.T) {
 
 	s := newServiceForConfirm(
 		&fakeCLAConfirmToken{
-			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: "alice@example.com"},
+			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: testAliceEmail},
 		},
 		&fakeIndividualSigningRepo{findErr: dbErr},
 		&fakeCLAService{claId: "9"},
@@ -228,7 +248,7 @@ func TestConfirmByTokenRedisErrorPassesThrough(t *testing.T) {
 func TestConfirmByTokenCLANotExists(t *testing.T) {
 	s := newServiceForConfirm(
 		&fakeCLAConfirmToken{
-			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: "alice@example.com"},
+			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: testAliceEmail},
 		},
 		&fakeIndividualSigningRepo{sign: signedIndividual("7")},
 		&fakeCLAService{claId: ""}, // no latest cla
@@ -244,7 +264,7 @@ func TestConfirmByTokenCLANotExists(t *testing.T) {
 func TestConfirmByTokenAlreadyLatest(t *testing.T) {
 	s := newServiceForConfirm(
 		&fakeCLAConfirmToken{
-			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: "alice@example.com"},
+			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: testAliceEmail},
 		},
 		&fakeIndividualSigningRepo{sign: signedIndividual("9")},
 		&fakeCLAService{claId: "9"}, // signing already on the latest cla
@@ -263,7 +283,7 @@ func TestConfirmByTokenSaveError(t *testing.T) {
 
 	s := newServiceForConfirm(
 		&fakeCLAConfirmToken{
-			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: "alice@example.com"},
+			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: testAliceEmail},
 		},
 		repo,
 		&fakeCLAService{claId: "9"},
@@ -278,7 +298,7 @@ func TestConfirmByTokenSaveError(t *testing.T) {
 func TestConfirmByTokenSuccessWithoutOrgAlias(t *testing.T) {
 	s := newServiceForConfirm(
 		&fakeCLAConfirmToken{
-			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: "alice@example.com"},
+			payload: repository.CLAConfirmTokenPayload{LinkId: "link1", Email: testAliceEmail},
 		},
 		&fakeIndividualSigningRepo{sign: signedIndividual("7")},
 		&fakeCLAService{claId: "9"},

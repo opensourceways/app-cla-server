@@ -16,6 +16,14 @@ import (
 
 var errFakeNotExists = errors.New("fake doc doesn't exist")
 
+const (
+	testLinkID    = "link1"
+	testEmail     = "alice@example.com"
+	testNewCLAID  = "12"
+	testNewCLAID2 = "13"
+	msgAddFailed  = "Add failed: %v"
+)
+
 // fakeDAO simulates the redis client semantics used by the implementation:
 // values are stored as strings, GetAndDelete is atomic (guarded by mutex).
 type fakeDAO struct {
@@ -138,9 +146,9 @@ func TestAddGeneratesHexTokenWithTTL(t *testing.T) {
 	impl := newImpl(d)
 
 	ttl := 7 * 24 * time.Hour
-	token, err := impl.Add("link1", "alice@example.com", "12", ttl)
+	token, err := impl.Add(testLinkID, testEmail, testNewCLAID, ttl)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
 
 	if len(token) != 64 {
@@ -153,7 +161,7 @@ func TestAddGeneratesHexTokenWithTTL(t *testing.T) {
 	if got := d.expiry[tokenKey(token)]; got != ttl {
 		t.Fatalf("token key ttl = %v, want %v", got, ttl)
 	}
-	if got := d.expiry[indexKey("link1", "alice@example.com")]; got != ttl {
+	if got := d.expiry[indexKey(testLinkID, testEmail)]; got != ttl {
 		t.Fatalf("index key ttl = %v, want %v", got, ttl)
 	}
 }
@@ -163,9 +171,9 @@ func TestAddThenConsumeReturnsPayload(t *testing.T) {
 	impl := newImpl(d)
 
 	before := time.Now().Unix()
-	token, err := impl.Add("link1", "alice@example.com", "12", time.Hour)
+	token, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
 
 	payload, err := impl.Consume(token)
@@ -173,7 +181,7 @@ func TestAddThenConsumeReturnsPayload(t *testing.T) {
 		t.Fatalf("Consume failed: %v", err)
 	}
 
-	if payload.LinkId != "link1" || payload.Email != "alice@example.com" || payload.NewCLAId != "12" {
+	if payload.LinkId != testLinkID || payload.Email != testEmail || payload.NewCLAId != testNewCLAID {
 		t.Fatalf("unexpected payload: %+v", payload)
 	}
 	if payload.IssuedAt.Unix() < before {
@@ -185,13 +193,13 @@ func TestAddInvalidatesPreviousToken(t *testing.T) {
 	d := newFakeDAO()
 	impl := newImpl(d)
 
-	t1, err := impl.Add("link1", "alice@example.com", "12", time.Hour)
+	t1, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
-	t2, err := impl.Add("link1", "alice@example.com", "13", time.Hour)
+	t2, err := impl.Add(testLinkID, testEmail, testNewCLAID2, time.Hour)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
 
 	if t1 == t2 {
@@ -211,9 +219,9 @@ func TestConsumeIsOneTimeOnly(t *testing.T) {
 	d := newFakeDAO()
 	impl := newImpl(d)
 
-	token, err := impl.Add("link1", "alice@example.com", "12", time.Hour)
+	token, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
 
 	if _, err := impl.Consume(token); err != nil {
@@ -229,9 +237,9 @@ func TestConcurrentConsumeOnlyOneSucceeds(t *testing.T) {
 	d := newFakeDAO()
 	impl := newImpl(d)
 
-	token, err := impl.Add("link1", "alice@example.com", "12", time.Hour)
+	token, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
 
 	var wg sync.WaitGroup
@@ -296,9 +304,9 @@ func TestConsumePassesThroughRepoError(t *testing.T) {
 	d := newFakeDAO()
 	impl := newImpl(d)
 
-	token, err := impl.Add("link1", "alice@example.com", "12", time.Hour)
+	token, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
 	if err != nil {
-		t.Fatalf("Add failed: %v", err)
+		t.Fatalf(msgAddFailed, err)
 	}
 
 	expected := errors.New("redis is down")
@@ -321,8 +329,8 @@ func TestConsumeUnknownToken(t *testing.T) {
 func TestAddErrors(t *testing.T) {
 	t.Run("index get error", func(t *testing.T) {
 		d := newFakeDAO()
-		d.failOn[indexKey("link1", "alice@example.com")] = errors.New("boom")
-		if _, err := newImpl(d).Add("link1", "alice@example.com", "12", time.Hour); err == nil {
+		d.failOn[indexKey(testLinkID, testEmail)] = errors.New("boom")
+		if _, err := newImpl(d).Add(testLinkID, testEmail, testNewCLAID, time.Hour); err == nil {
 			t.Fatal("Add should fail when reading the index key fails")
 		}
 	})
@@ -330,11 +338,11 @@ func TestAddErrors(t *testing.T) {
 	t.Run("del old token error", func(t *testing.T) {
 		d := newFakeDAO()
 		impl := newImpl(d)
-		if _, err := impl.Add("link1", "alice@example.com", "12", time.Hour); err != nil {
-			t.Fatalf("Add failed: %v", err)
+		if _, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour); err != nil {
+			t.Fatalf(msgAddFailed, err)
 		}
 		d.delAll = errors.New("boom")
-		if _, err := impl.Add("link1", "alice@example.com", "13", time.Hour); err == nil {
+		if _, err := impl.Add(testLinkID, testEmail, testNewCLAID2, time.Hour); err == nil {
 			t.Fatal("Add should fail when deleting the old token fails")
 		}
 	})
@@ -342,16 +350,16 @@ func TestAddErrors(t *testing.T) {
 	t.Run("set token key error", func(t *testing.T) {
 		d := newFakeDAO()
 		impl := newImpl(d)
-		if _, err := impl.Add("link1", "alice@example.com", "12", time.Hour); err != nil {
-			t.Fatalf("Add failed: %v", err)
+		if _, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour); err != nil {
+			t.Fatalf(msgAddFailed, err)
 		}
 
 		// second Add: index read succeeds and returns a token; make the write
 		// of the NEW token key fail by failing any set whose key is not the
 		// index key after deleting the old one.
-		d.failSetExcept = indexKey("link1", "alice@example.com")
+		d.failSetExcept = indexKey(testLinkID, testEmail)
 		d.failSetErr = errors.New("write boom")
-		if _, err := impl.Add("link1", "alice@example.com", "13", time.Hour); err == nil {
+		if _, err := impl.Add(testLinkID, testEmail, testNewCLAID2, time.Hour); err == nil {
 			t.Fatal("Add should fail when writing the token key fails")
 		}
 	})
@@ -359,13 +367,13 @@ func TestAddErrors(t *testing.T) {
 	t.Run("set index key error", func(t *testing.T) {
 		d := newFakeDAO()
 		impl := newImpl(d)
-		if _, err := impl.Add("link1", "alice@example.com", "12", time.Hour); err != nil {
-			t.Fatalf("Add failed: %v", err)
+		if _, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour); err != nil {
+			t.Fatalf(msgAddFailed, err)
 		}
 
 		// second Add: delete old token ok, set new token ok, set index fails
-		d.failOn[indexKey("link1", "alice@example.com")] = errors.New("write boom")
-		if _, err := impl.Add("link1", "alice@example.com", "13", time.Hour); err == nil {
+		d.failOn[indexKey(testLinkID, testEmail)] = errors.New("write boom")
+		if _, err := impl.Add(testLinkID, testEmail, testNewCLAID2, time.Hour); err == nil {
 			t.Fatal("Add should fail when writing the index key fails")
 		}
 	})

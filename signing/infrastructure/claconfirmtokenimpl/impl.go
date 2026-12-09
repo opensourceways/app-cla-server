@@ -39,9 +39,13 @@ func (impl *claConfirmTokenImpl) Add(linkId, email, newClaId string, ttl time.Du
 	// The index key guarantees at most one valid token per (linkId, email):
 	// generating a new token invalidates the previous one.
 	idxKey := indexKey(linkId, email)
-	if old, err := impl.getTokenFromIndex(idxKey); err != nil {
+
+	old, err := impl.getTokenFromIndex(idxKey)
+	if err != nil {
 		return "", err
-	} else if old != "" {
+	}
+
+	if old != "" {
 		if err := impl.dao.Del(tokenKey(old)); err != nil {
 			return "", err
 		}

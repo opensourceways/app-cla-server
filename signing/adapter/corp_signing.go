@@ -160,12 +160,13 @@ func (adapter *corpSigningAdatper) List(userId, linkId string) (
 				CLALanguage:     item.Language,
 				CorporationName: item.CorpName,
 			},
-			Id:             item.Id,
-			Version:        item.Version,
-			AdminAdded:     item.HasAdminAdded,
-			PDFUploaded:    item.HasPDFUploaded,
-			AdminAddedDate: item.AdminAddedDate,
-			ApprovalStatus: item.ApprovalStatus,
+			Id:              item.Id,
+			Version:         item.Version,
+			AdminAdded:      item.HasAdminAdded,
+			PDFUploaded:     item.HasPDFUploaded,
+			AdminAddedDate:  item.AdminAddedDate,
+			ApprovalStatus:  item.ApprovalStatus,
+			RejectionReason: item.RejectionReason,
 		}
 	}
 
@@ -197,12 +198,13 @@ func (adapter *corpSigningAdatper) ListPage(userId, linkId string, page, pageSiz
 				CLALanguage:     item.Language,
 				CorporationName: item.CorpName,
 			},
-			Id:             item.Id,
-			Version:        item.Version,
-			AdminAdded:     item.HasAdminAdded,
-			PDFUploaded:    item.HasPDFUploaded,
-			AdminAddedDate: item.AdminAddedDate,
-			ApprovalStatus: item.ApprovalStatus,
+			Id:              item.Id,
+			Version:         item.Version,
+			AdminAdded:      item.HasAdminAdded,
+			PDFUploaded:     item.HasPDFUploaded,
+			AdminAddedDate:  item.AdminAddedDate,
+			ApprovalStatus:  item.ApprovalStatus,
+			RejectionReason: item.RejectionReason,
 		}
 	}
 	pageData.Total = v.Total

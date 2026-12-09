@@ -6,6 +6,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/opensourceways/app-cla-server/signing/domain"
 )
 
 // TestCorpSigningFindCorpSummary covers the infrastructure-layer FindCorpSummary,
@@ -156,4 +158,37 @@ func TestCorpSigningFindCorpSummary(t *testing.T) {
 			t.Error("FindCorpSummary should propagate the dao error")
 		}
 	})
+}
+
+func TestCorpSigningPageCondNotCompleted(t *testing.T) {
+	filter, sort := corpSigningPageCond(false)
+
+	or, ok := filter["$or"].([]bson.M)
+	if !ok || len(or) != 3 {
+		t.Fatalf("not-completed filter should be an $or of 3 conditions, got %v", filter)
+	}
+	if or[2][fieldApprovalStatus] != domain.ApprovalStatusRejected {
+		t.Errorf("not-completed should include rejected status, got %v", or[2])
+	}
+
+	if len(sort) != 2 || sort[0].Key != fieldApprovalStatus || sort[0].Value != 1 ||
+		sort[1].Key != fieldDate || sort[1].Value != -1 {
+		t.Errorf("not-completed sort should prioritize pending (status asc, date desc), got %v", sort)
+	}
+}
+
+func TestCorpSigningPageCondCompleted(t *testing.T) {
+	filter, sort := corpSigningPageCond(true)
+
+	if filter["admin.id"] == nil {
+		t.Error("completed filter should require admin.id")
+	}
+	ne, ok := filter[fieldApprovalStatus].(bson.M)
+	if !ok || ne["$ne"] != domain.ApprovalStatusRejected {
+		t.Errorf("completed filter should exclude rejected, got %v", filter[fieldApprovalStatus])
+	}
+
+	if len(sort) != 1 || sort[0].Key != fieldDate || sort[0].Value != -1 {
+		t.Errorf("completed sort should stay date desc, got %v", sort)
+	}
 }

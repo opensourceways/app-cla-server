@@ -132,12 +132,13 @@ func (do *corpSigningDO) toCorpSigningSummary() repository.CorpSigningSummary {
 				Language: dp.CreateLanguage(do.Language),
 			},
 		},
-		Admin:          do.Admin.toManager(),
-		HasPDF:         do.HasPDF,
-		CLANotify:      do.ClaNotify,
-		ClaNotifyCount: do.ClaNotifyCount,
-		ClaNotifyTime:  do.ClaNotifyTime,
-		ApprovalStatus: do.ApprovalStatus,
+		Admin:           do.Admin.toManager(),
+		HasPDF:          do.HasPDF,
+		CLANotify:       do.ClaNotify,
+		ClaNotifyCount:  do.ClaNotifyCount,
+		ClaNotifyTime:   do.ClaNotifyTime,
+		ApprovalStatus:  do.ApprovalStatus,
+		RejectionReason: do.RejectionReason,
 	}
 }
 

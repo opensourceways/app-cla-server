@@ -6,18 +6,19 @@ import (
 )
 
 type CorpSigningSummary struct {
-	Id             string
-	Version        int
-	Date           string
-	HasPDF         bool
-	CLANotify      string
-	ClaNotifyCount int
-	ClaNotifyTime  int64
-	ApprovalStatus string
-	Link           domain.LinkInfo
-	Rep            domain.Representative
-	Corp           domain.Corporation
-	Admin          domain.Manager
+	Id              string
+	Version         int
+	Date            string
+	HasPDF          bool
+	CLANotify       string
+	ClaNotifyCount  int
+	ClaNotifyTime   int64
+	ApprovalStatus  string
+	RejectionReason string
+	Link            domain.LinkInfo
+	Rep             domain.Representative
+	Corp            domain.Corporation
+	Admin           domain.Manager
 }
 
 type EmployeeSigningSummary struct {

@@ -239,17 +239,18 @@ func (s *corpSigningService) List(userId, linkId string) ([]CorpSigningDTO, erro
 		item := &v[i]
 
 		dtos[i] = CorpSigningDTO{
-			Id:             item.Id,
-			Version:        item.Version,
-			Date:           item.Date,
-			Language:       item.Link.Language.Language(),
-			CorpName:       item.Corp.Name.CorpName(),
-			RepName:        item.Rep.Name.Name(),
-			RepEmail:       item.Rep.EmailAddr.EmailAddr(),
-			HasAdminAdded:  !item.Admin.IsEmpty(),
-			HasPDFUploaded: item.HasPDF,
-			AdminAddedDate: item.Admin.Date,
-			ApprovalStatus: domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			Id:              item.Id,
+			Version:         item.Version,
+			Date:            item.Date,
+			Language:        item.Link.Language.Language(),
+			CorpName:        item.Corp.Name.CorpName(),
+			RepName:         item.Rep.Name.Name(),
+			RepEmail:        item.Rep.EmailAddr.EmailAddr(),
+			HasAdminAdded:   !item.Admin.IsEmpty(),
+			HasPDFUploaded:  item.HasPDF,
+			AdminAddedDate:  item.Admin.Date,
+			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			RejectionReason: item.RejectionReason,
 		}
 	}
 
@@ -273,17 +274,18 @@ func (s *corpSigningService) ListPage(userId, linkId string, page, pageSize int,
 		item := &v.Data[i]
 
 		dtos[i] = CorpSigningDTO{
-			Id:             item.Id,
-			Version:        item.Version,
-			Date:           item.Date,
-			Language:       item.Link.Language.Language(),
-			CorpName:       item.Corp.Name.CorpName(),
-			RepName:        item.Rep.Name.Name(),
-			RepEmail:       item.Rep.EmailAddr.EmailAddr(),
-			HasAdminAdded:  !item.Admin.IsEmpty(),
-			HasPDFUploaded: item.HasPDF,
-			AdminAddedDate: item.Admin.Date,
-			ApprovalStatus: domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			Id:              item.Id,
+			Version:         item.Version,
+			Date:            item.Date,
+			Language:        item.Link.Language.Language(),
+			CorpName:        item.Corp.Name.CorpName(),
+			RepName:         item.Rep.Name.Name(),
+			RepEmail:        item.Rep.EmailAddr.EmailAddr(),
+			HasAdminAdded:   !item.Admin.IsEmpty(),
+			HasPDFUploaded:  item.HasPDF,
+			AdminAddedDate:  item.Admin.Date,
+			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			RejectionReason: item.RejectionReason,
 		}
 	}
 	pageData.Data = dtos

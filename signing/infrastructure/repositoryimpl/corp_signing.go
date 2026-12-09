@@ -162,19 +162,20 @@ func (impl *corpSigning) FindAll(linkId string) ([]repository.CorpSigningSummary
 	filter := linkIdFilter(linkId)
 
 	project := bson.M{
-		fieldDate:           1,
-		fieldCLAId:          1,
-		fieldLang:           1,
-		fieldRep:            1,
-		fieldCorp:           1,
-		fieldAdmin:          1,
-		fieldLinkId:         1,
-		fieldHasPDF:         1,
-		fieldCLANotify:      1,
-		fieldClaNotifyCount: 1,
-		fieldClaNotifyTime:  1,
-		fieldVersion:        1,
-		fieldApprovalStatus: 1,
+		fieldDate:            1,
+		fieldCLAId:           1,
+		fieldLang:            1,
+		fieldRep:             1,
+		fieldCorp:            1,
+		fieldAdmin:           1,
+		fieldLinkId:          1,
+		fieldHasPDF:          1,
+		fieldCLANotify:       1,
+		fieldClaNotifyCount:  1,
+		fieldClaNotifyTime:   1,
+		fieldVersion:         1,
+		fieldApprovalStatus:  1,
+		fieldRejectionReason: 1,
 	}
 
 	var dos []corpSigningDO
@@ -202,19 +203,20 @@ func (impl *corpSigning) FindAllWithPagination(linkId string, offset, limit int)
 	filter := linkIdFilter(linkId)
 
 	project := bson.M{
-		fieldDate:           1,
-		fieldCLAId:          1,
-		fieldLang:           1,
-		fieldRep:            1,
-		fieldCorp:           1,
-		fieldAdmin:          1,
-		fieldLinkId:         1,
-		fieldHasPDF:         1,
-		fieldCLANotify:      1,
-		fieldClaNotifyCount: 1,
-		fieldClaNotifyTime:  1,
-		fieldVersion:        1,
-		fieldApprovalStatus: 1,
+		fieldDate:            1,
+		fieldCLAId:           1,
+		fieldLang:            1,
+		fieldRep:             1,
+		fieldCorp:            1,
+		fieldAdmin:           1,
+		fieldLinkId:          1,
+		fieldHasPDF:          1,
+		fieldCLANotify:       1,
+		fieldClaNotifyCount:  1,
+		fieldClaNotifyTime:   1,
+		fieldVersion:         1,
+		fieldApprovalStatus:  1,
+		fieldRejectionReason: 1,
 	}
 
 	var dos []corpSigningDO
@@ -238,6 +240,25 @@ func (impl *corpSigning) CountByLinkId(linkId string) (int64, error) {
 	return impl.dao.CountDocs(filter)
 }
 
+// corpSigningPageCond returns the completion filter and sort stage for the
+// paged list. Not-completed covers both pending and rejected records, with
+// pending shown first (approval_status ascending: legacy "", "pending",
+// then "rejected").
+func corpSigningPageCond(adminAdded bool) (bson.M, bson.D) {
+	if adminAdded {
+		return bson.M{
+			"admin.id":          bson.M{"$ne": ""},
+			fieldApprovalStatus: bson.M{"$ne": domain.ApprovalStatusRejected},
+		}, bson.D{{Key: fieldDate, Value: -1}}
+	}
+
+	return bson.M{"$or": []bson.M{
+		{"admin.id": ""},
+		{"admin": bson.M{"$exists": false}},
+		{fieldApprovalStatus: domain.ApprovalStatusRejected},
+	}}, bson.D{{Key: fieldApprovalStatus, Value: 1}, {Key: fieldDate, Value: -1}}
+}
+
 func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, adminAdded bool, searchQuery string) (repository.CorpSigningSummaryPage, error) {
 	filter := linkIdFilter(linkId)
 
@@ -250,15 +271,7 @@ func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, admin
 		}}
 	}
 
-	var adminCond bson.M
-	if adminAdded {
-		adminCond = bson.M{"admin.id": bson.M{"$ne": ""}}
-	} else {
-		adminCond = bson.M{"$or": []bson.M{
-			{"admin.id": ""},
-			{"admin": bson.M{"$exists": false}},
-		}}
-	}
+	adminCond, sortStage := corpSigningPageCond(adminAdded)
 
 	if searchCond != nil && adminCond != nil {
 		filter["$and"] = []bson.M{searchCond, adminCond}
@@ -273,24 +286,25 @@ func (impl *corpSigning) FindPage(linkId string, intPage, intPageSize int, admin
 	}
 
 	project := bson.M{
-		fieldDate:           1,
-		fieldCLAId:          1,
-		fieldLang:           1,
-		fieldRep:            1,
-		fieldCorp:           1,
-		fieldAdmin:          1,
-		fieldLinkId:         1,
-		fieldHasPDF:         1,
-		fieldCLANotify:      1,
-		fieldClaNotifyCount: 1,
-		fieldClaNotifyTime:  1,
-		fieldVersion:        1,
-		fieldApprovalStatus: 1,
+		fieldDate:            1,
+		fieldCLAId:           1,
+		fieldLang:            1,
+		fieldRep:             1,
+		fieldCorp:            1,
+		fieldAdmin:           1,
+		fieldLinkId:          1,
+		fieldHasPDF:          1,
+		fieldCLANotify:       1,
+		fieldClaNotifyCount:  1,
+		fieldClaNotifyTime:   1,
+		fieldVersion:         1,
+		fieldApprovalStatus:  1,
+		fieldRejectionReason: 1,
 	}
 
 	pipeline := bson.A{
 		bson.M{"$match": filter},
-		bson.M{"$sort": bson.D{{Key: fieldDate, Value: -1}}},
+		bson.M{"$sort": sortStage},
 		bson.M{"$facet": bson.M{
 			"total": bson.A{
 				bson.M{"$count": "n"},

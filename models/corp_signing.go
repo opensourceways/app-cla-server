@@ -48,12 +48,13 @@ type CorporationSigningPageSummary struct {
 type CorporationSigningSummary struct {
 	CorporationSigningBasicInfo
 
-	Id             string `json:"id"`
-	Version        int    `json:"version"`
-	AdminAdded     bool   `json:"admin_added"`
-	PDFUploaded    bool   `json:"pdf_uploaded"`
-	AdminAddedDate string `json:"admin_added_date"`
-	ApprovalStatus string `json:"approval_status"`
+	Id              string `json:"id"`
+	Version         int    `json:"version"`
+	AdminAdded      bool   `json:"admin_added"`
+	PDFUploaded     bool   `json:"pdf_uploaded"`
+	AdminAddedDate  string `json:"admin_added_date"`
+	ApprovalStatus  string `json:"approval_status"`
+	RejectionReason string `json:"rejection_reason"`
 }
 
 type CorporationSigningBasicInfo struct {

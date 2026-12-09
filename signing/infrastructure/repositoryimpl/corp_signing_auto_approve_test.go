@@ -117,4 +117,9 @@ func TestCorpSigningDORejectionReasonMapping(t *testing.T) {
 	if back.RejectionReason != "materials incomplete" {
 		t.Errorf("toCorpSigning: RejectionReason got %q", back.RejectionReason)
 	}
+
+	summary := do.toCorpSigningSummary()
+	if summary.RejectionReason != "materials incomplete" {
+		t.Errorf("toCorpSigningSummary: RejectionReason got %q", summary.RejectionReason)
+	}
 }

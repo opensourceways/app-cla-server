@@ -50,7 +50,7 @@ type CorpSigningService interface {
 	FindPendingAgreements(userId, linkId string) ([]CorpSigningPendingDTO, error)
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
-	UpdateApprovalStatus(userId, csId string, version int, status string) error
+	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
 }
 
 type corpSigningService struct {
@@ -441,7 +441,7 @@ func (s *corpSigningService) UpdateAutoApproval(signingId string, enabled bool) 
 	return s.repo.UpdateAutoApprove(&cs)
 }
 
-func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version int, status string) error {
+func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version int, status, reason string) error {
 	cs, err := s.repo.Find(csId)
 	if err != nil {
 		if commonRepo.IsErrorResourceNotFound(err) {
@@ -454,7 +454,7 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 		return err
 	}
 
-	if err := cs.SetApprovalStatus(version, status); err != nil {
+	if err := cs.SetApprovalStatus(version, status, reason); err != nil {
 		return err
 	}
 
@@ -465,5 +465,55 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 		return err
 	}
 
+	if status == domain.ApprovalStatusRejected {
+		log.Info("[audit] corp_signing_approval_rejected",
+			"link_id", cs.Link.Id,
+			"corp_signing_id", cs.Id,
+			"corp_name", cs.Corp.Name.CorpName(),
+			"rep_email", util.MaskEmail(cs.Rep.EmailAddr.EmailAddr()),
+			"reason", reason,
+			"operator", userId,
+		)
+
+		s.notifyRejectionToApplicant(&cs, reason)
+	}
+
 	return nil
+}
+
+func (s *corpSigningService) notifyRejectionToApplicant(cs *domain.CorpSigning, reason string) {
+	if s.linkRepo == nil {
+		return
+	}
+
+	link, err := s.linkRepo.Find(cs.Link.Id)
+	if err != nil {
+		log.Error("failed to find link for rejection notification",
+			"link_id", cs.Link.Id, "error", err)
+		return
+	}
+
+	msg := emailservice.EmailMessage{
+		From:    link.Email.Addr.EmailAddr(),
+		To:      []string{cs.Rep.EmailAddr.EmailAddr()},
+		Subject: "Corporation signing application has been rejected",
+	}
+	fmt.Fprintf(&msg.Content,
+		"The corporation signing application (ID: %s) of \"%s\" has been rejected by the community manager. "+
+			"Reason: %s. "+
+			"You may update the application and resubmit it for review.",
+		cs.Id, cs.Corp.Name.CorpName(), reason,
+	)
+
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("panic in rejection notification email", "error", r)
+			}
+		}()
+		if err := emailservice.SendEmail(link.Email.Platform, &msg); err != nil {
+			log.Error("failed to send rejection notification email",
+				"link_id", cs.Link.Id, "error", err)
+		}
+	}()
 }

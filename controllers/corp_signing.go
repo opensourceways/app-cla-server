@@ -562,13 +562,16 @@ func (ctl *CorporationSigningController) UpdateApprovalStatus() {
 		return
 	}
 
-	status, version, fr := parseCorpApprovalOption(ctl.Ctx.Input.RequestBody)
+	status, reason, version, fr := parseCorpApprovalOption(ctl.Ctx.Input.RequestBody)
 	if fr != nil {
 		ctl.sendFailedResultAsResp(fr, action)
 		return
 	}
 
 	auditLog := "community manager set corp signing approval to " + status + ", signing id: " + signingID
+	if reason != "" {
+		auditLog += ", reason: " + reason
+	}
 
 	if status == models.CorpApprovalStatusApproved {
 		if ctl.createCorpAdminAndNotify(pl.UserId, signingID, version, action) {
@@ -577,7 +580,7 @@ func (ctl *CorporationSigningController) UpdateApprovalStatus() {
 		return
 	}
 
-	opt := models.CorpApprovalOption{Status: status}
+	opt := models.CorpApprovalOption{Status: status, Reason: reason}
 	if version >= 0 {
 		opt.Version = &version
 	}
@@ -651,19 +654,33 @@ func parseCorpAutoApprovalOption(body []byte) (bool, *failedApiResult) {
 	return *opt.Enabled, nil
 }
 
-func parseCorpApprovalOption(body []byte) (string, int, *failedApiResult) {
+func parseCorpApprovalOption(body []byte) (string, string, int, *failedApiResult) {
 	var opt struct {
 		Status  *string `json:"status"`
+		Reason  *string `json:"reason"`
 		Version *int    `json:"version"`
 	}
 	if fr := fetchInputPayloadData(body, &opt); fr != nil {
-		return "", -1, fr
+		return "", "", -1, fr
 	}
 	if opt.Status == nil || *opt.Status == "" {
-		return "", -1, newFailedApiResult(
+		return "", "", -1, newFailedApiResult(
 			400, errParsingApiBody,
 			fmt.Errorf("missing required field: status"),
 		)
+	}
+
+	if *opt.Status == models.CorpApprovalStatusRejected &&
+		(opt.Reason == nil || *opt.Reason == "") {
+		return "", "", -1, newFailedApiResult(
+			400, errParsingApiBody,
+			fmt.Errorf("missing required field: reason"),
+		)
+	}
+
+	reason := ""
+	if opt.Reason != nil {
+		reason = *opt.Reason
 	}
 
 	version := -1
@@ -671,5 +688,5 @@ func parseCorpApprovalOption(body []byte) (string, int, *failedApiResult) {
 		version = *opt.Version
 	}
 
-	return *opt.Status, version, nil
+	return *opt.Status, reason, version, nil
 }

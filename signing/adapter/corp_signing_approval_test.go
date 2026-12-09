@@ -74,7 +74,7 @@ func (m *mockCorpSigningService) UpdateAutoApproval(signingId string, enabled bo
 	return nil
 }
 
-func (m *mockCorpSigningService) UpdateApprovalStatus(userId, csId string, version int, status string) error {
+func (m *mockCorpSigningService) UpdateApprovalStatus(userId, csId string, version int, status, reason string) error {
 	m.updateApprovalCalled = true
 	m.lastUserId = userId
 	m.lastCsId = csId
@@ -87,7 +87,7 @@ func TestAdapterUpdateApprovalStatusSuccess(t *testing.T) {
 	svc := &mockCorpSigningService{}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, 3, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, 3, domain.ApprovalStatusApproved, "")
 	if err != nil {
 		t.Fatalf("UpdateApprovalStatus: unexpected error %v", err)
 	}
@@ -108,7 +108,7 @@ func TestAdapterUpdateApprovalStatusDomainError(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, -1, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, -1, domain.ApprovalStatusApproved, "")
 	if err == nil {
 		t.Fatal(msgApprovalExpectedErr)
 	}
@@ -123,7 +123,7 @@ func TestAdapterUpdateApprovalStatusVersionMismatch(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, 2, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, 2, domain.ApprovalStatusApproved, "")
 	if err == nil {
 		t.Fatal(msgApprovalExpectedErr)
 	}
@@ -138,7 +138,7 @@ func TestAdapterUpdateApprovalStatusNotFound(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, -1, domain.ApprovalStatusApproved)
+	err := adapter.UpdateApprovalStatus(testUserId, testApprovalCsId, -1, domain.ApprovalStatusApproved, "")
 	if err == nil {
 		t.Fatal(msgApprovalExpectedErr)
 	}

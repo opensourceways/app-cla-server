@@ -496,11 +496,22 @@ func TestSetApprovalStatusValid(t *testing.T) {
 		{"version match allows", ApprovalStatusPending, ApprovalStatusApproved, 2, 2},
 	}
 
+	// reject records the reason; other transitions clear it
+	reason := ""
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			reason = ""
+			if tt.newStatus == ApprovalStatusRejected {
+				reason = "materials incomplete"
+			}
+
 			cs := &CorpSigning{ApprovalStatus: tt.current, Version: tt.csVersion}
-			if err := cs.SetApprovalStatus(tt.version, tt.newStatus); err != nil {
+			if err := cs.SetApprovalStatus(tt.version, tt.newStatus, reason); err != nil {
 				t.Fatalf("SetApprovalStatus: unexpected error %v", err)
+			}
+			if got := cs.RejectionReason; got != reason {
+				t.Errorf("RejectionReason: got %q, want %q", got, reason)
 			}
 			if cs.ApprovalStatus != tt.newStatus {
 				t.Errorf("SetApprovalStatus: got %q, want %q", cs.ApprovalStatus, tt.newStatus)
@@ -526,7 +537,7 @@ func TestSetApprovalStatusInvalid(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			cs := &CorpSigning{ApprovalStatus: tt.current, Version: tt.csVersion}
-			err := cs.SetApprovalStatus(tt.version, tt.newStatus)
+			err := cs.SetApprovalStatus(tt.version, tt.newStatus, "")
 			if err == nil {
 				t.Fatalf("SetApprovalStatus: expected error, got nil")
 			}

@@ -103,3 +103,18 @@ func TestCorpSigningDOApprovalStatusDefaultEmpty(t *testing.T) {
 		t.Errorf("missing approval_status field should read as empty string (zero value), got %q", cs.ApprovalStatus)
 	}
 }
+
+func TestCorpSigningDORejectionReasonMapping(t *testing.T) {
+	cs := newCorpSigningForDO(domain.ApprovalStatusRejected, false)
+	cs.RejectionReason = "materials incomplete"
+
+	do := toCorpSigningDO(cs)
+	if do.RejectionReason != "materials incomplete" {
+		t.Errorf("toCorpSigningDO: RejectionReason got %q", do.RejectionReason)
+	}
+
+	back := do.toCorpSigning()
+	if back.RejectionReason != "materials incomplete" {
+		t.Errorf("toCorpSigning: RejectionReason got %q", back.RejectionReason)
+	}
+}

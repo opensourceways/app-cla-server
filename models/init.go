@@ -32,7 +32,7 @@ type corpSigningAdapter interface {
 	FindPendingAgreements(userId, linkId string) ([]CorporationSigningPendingItem, IModelError)
 	GetAutoApproval(csId string) (bool, IModelError)
 	UpdateAutoApproval(csId string, enabled bool) IModelError
-	UpdateApprovalStatus(userId, csId string, version int, status string) IModelError
+	UpdateApprovalStatus(userId, csId string, version int, status, reason string) IModelError
 }
 
 func RegisterCorpSigningAdapter(a corpSigningAdapter) {

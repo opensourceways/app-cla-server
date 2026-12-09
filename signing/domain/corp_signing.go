@@ -57,6 +57,9 @@ type CorpSigning struct {
 
 	ApprovalStatus string // 企业法人申请审批状态: pending/approved/rejected。
 	// 历史记录无此字段时为空，通过 Admin 非空兼容判断为 approved。
+
+	// RejectionReason 是最近一次审批拒绝的原因；仅 rejected 状态非空。
+	RejectionReason string
 }
 
 func (cs *CorpSigning) CorpName() dp.CorpName {
@@ -335,9 +338,10 @@ func (cs *CorpSigning) ResolveApprovalStatus() string {
 }
 
 // SetApprovalStatus validates and sets the approval status. It rejects
-// unknown values and no-op transitions.
-// A negative version skips the version-consistency check.
-func (cs *CorpSigning) SetApprovalStatus(version int, status string) error {
+// unknown values and no-op transitions. The reason is recorded only for
+// rejected and cleared otherwise. A negative version skips the
+// version-consistency check.
+func (cs *CorpSigning) SetApprovalStatus(version int, status, reason string) error {
 	switch status {
 	case ApprovalStatusApproved, ApprovalStatusRejected, ApprovalStatusPending:
 	default:
@@ -353,6 +357,11 @@ func (cs *CorpSigning) SetApprovalStatus(version int, status string) error {
 	}
 
 	cs.ApprovalStatus = status
+	cs.RejectionReason = ""
+	if status == ApprovalStatusRejected {
+		cs.RejectionReason = reason
+	}
+
 	return nil
 }
 
@@ -417,4 +426,5 @@ func (cs *CorpSigning) OverwriteApplication(
 	cs.Date = time.Now().Format(time.DateOnly)
 	cs.HasPDF = false
 	cs.ApprovalStatus = ApprovalStatusPending
+	cs.RejectionReason = ""
 }

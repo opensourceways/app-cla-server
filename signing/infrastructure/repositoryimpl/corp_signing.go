@@ -420,7 +420,8 @@ func (impl *corpSigning) UpdateApprovalStatus(cs *domain.CorpSigning) error {
 	}
 
 	err = impl.dao.UpdateDoc(filter, bson.M{
-		fieldApprovalStatus: cs.ApprovalStatus,
+		fieldApprovalStatus:  cs.ApprovalStatus,
+		fieldRejectionReason: cs.RejectionReason,
 	}, cs.Version)
 	if err != nil && impl.dao.IsDocNotExists(err) {
 		err = commonRepo.NewErrorConcurrentUpdating(err)
@@ -535,15 +536,16 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 	}
 
 	updateDoc := bson.M{
-		fieldDate:           cs.Date,
-		fieldCLAId:          cs.Link.CLAId,
-		fieldLang:           cs.Link.Language.Language(),
-		fieldRep:            toRepDO(&cs.Rep),
-		fieldCorp:           toCorpDO(&cs.Corp),
-		fieldHasPDF:         cs.HasPDF,
-		fieldPDF:            nil,
-		fieldAllInfo:        cs.AllInfo,
-		fieldApprovalStatus: cs.ApprovalStatus,
+		fieldDate:            cs.Date,
+		fieldCLAId:           cs.Link.CLAId,
+		fieldLang:            cs.Link.Language.Language(),
+		fieldRep:             toRepDO(&cs.Rep),
+		fieldCorp:            toCorpDO(&cs.Corp),
+		fieldHasPDF:          cs.HasPDF,
+		fieldPDF:             nil,
+		fieldAllInfo:         cs.AllInfo,
+		fieldApprovalStatus:  cs.ApprovalStatus,
+		fieldRejectionReason: cs.RejectionReason,
 	}
 
 	if err = impl.dao.UpdateDoc(filter, updateDoc, cs.Version); err != nil && impl.dao.IsDocNotExists(err) {

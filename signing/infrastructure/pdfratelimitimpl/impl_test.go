@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+const testClientIP = "1.2.3.4"
+
 type mockDao struct {
 	counts          map[string]int64
 	incrErr         error
@@ -42,7 +44,7 @@ func TestPDFRateLimiterAllowsWithinThreshold(t *testing.T) {
 	l := NewPDFRateLimiter(newMockDao(), cfg)
 
 	for i := 1; i <= 3; i++ {
-		allowed, err := l.Allow("1.2.3.4")
+		allowed, err := l.Allow(testClientIP)
 		if err != nil || !allowed {
 			t.Fatalf("request %d should be allowed, got allowed=%v err=%v", i, allowed, err)
 		}
@@ -53,10 +55,10 @@ func TestPDFRateLimiterRejectsAboveThreshold(t *testing.T) {
 	cfg := &Config{Threshold: 2, Window: 60}
 	l := NewPDFRateLimiter(newMockDao(), cfg)
 
-	l.Allow("1.2.3.4")
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
+	l.Allow(testClientIP)
 
-	allowed, err := l.Allow("1.2.3.4")
+	allowed, err := l.Allow(testClientIP)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -85,7 +87,7 @@ func TestPDFRateLimiterSetsExpiryOnFirstRequestOnly(t *testing.T) {
 	dao := newMockDao()
 	l := NewPDFRateLimiter(dao, cfg)
 
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
 	if dao.expireCallCount != 1 {
 		t.Errorf("Expire should be called once on first request, got %d", dao.expireCallCount)
 	}
@@ -93,7 +95,7 @@ func TestPDFRateLimiterSetsExpiryOnFirstRequestOnly(t *testing.T) {
 		t.Errorf("expiry should be the configured window, got %v", dao.expiry)
 	}
 
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
 	if dao.expireCallCount != 1 {
 		t.Errorf("Expire should not be called again, got %d", dao.expireCallCount)
 	}
@@ -105,7 +107,7 @@ func TestPDFRateLimiterPropagatesDaoError(t *testing.T) {
 	dao.incrErr = errors.New("redis down")
 	l := NewPDFRateLimiter(dao, cfg)
 
-	if _, err := l.Allow("1.2.3.4"); err == nil {
+	if _, err := l.Allow(testClientIP); err == nil {
 		t.Error("dao error should propagate")
 	}
 }

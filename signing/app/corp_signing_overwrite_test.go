@@ -22,6 +22,8 @@ const (
 
 	msgAddNotCalled       = "Add should not be called, got %d"
 	msgUpdateAppNotCalled = "UpdateApplication should not be called, got %d"
+
+	msgUpdateAppCalls = "UpdateApplication calls: got %d, want 1"
 )
 
 func assertSignNoError(t *testing.T, err error) {
@@ -185,7 +187,7 @@ func TestSignPendingDirectlyUpdatesApplication(t *testing.T) {
 
 	assertSignNoError(t, s.Sign(makeSignCmd()))
 	if repo.updateAppCalls != 1 {
-		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppCalls, repo.updateAppCalls)
 	}
 	if repo.addCalls != 0 {
 		t.Errorf(msgAddNotCalled, repo.addCalls)
@@ -267,7 +269,7 @@ func TestSignRejectedCorpSigningCanBeResubmitted(t *testing.T) {
 		t.Errorf(msgAddNotCalled, repo.addCalls)
 	}
 	if repo.updateAppCalls != 1 {
-		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppCalls, repo.updateAppCalls)
 	}
 	if repo.lastUpdated.ApprovalStatus != domain.ApprovalStatusPending {
 		t.Errorf("resubmission should reset approval status to pending, got %q", repo.lastUpdated.ApprovalStatus)
@@ -349,7 +351,7 @@ func TestSignConcurrentUpdateApprovedReturnsAlreadyApproved(t *testing.T) {
 	}
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningAlreadyApproved)
 	if repo.updateAppCalls != 1 {
-		t.Errorf("UpdateApplication calls: got %d, want 1", repo.updateAppCalls)
+		t.Errorf(msgUpdateAppCalls, repo.updateAppCalls)
 	}
 }
 

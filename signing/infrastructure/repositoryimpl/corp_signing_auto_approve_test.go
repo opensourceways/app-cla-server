@@ -7,6 +7,8 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+const testRejectionReason = "materials incomplete"
+
 func newCorpSigningForDO(approvalStatus string, autoApproveEmployees bool) *domain.CorpSigning {
 	return &domain.CorpSigning{
 		Id:                   "abc",
@@ -106,20 +108,20 @@ func TestCorpSigningDOApprovalStatusDefaultEmpty(t *testing.T) {
 
 func TestCorpSigningDORejectionReasonMapping(t *testing.T) {
 	cs := newCorpSigningForDO(domain.ApprovalStatusRejected, false)
-	cs.RejectionReason = "materials incomplete"
+	cs.RejectionReason = testRejectionReason
 
 	do := toCorpSigningDO(cs)
-	if do.RejectionReason != "materials incomplete" {
+	if do.RejectionReason != testRejectionReason {
 		t.Errorf("toCorpSigningDO: RejectionReason got %q", do.RejectionReason)
 	}
 
 	back := do.toCorpSigning()
-	if back.RejectionReason != "materials incomplete" {
+	if back.RejectionReason != testRejectionReason {
 		t.Errorf("toCorpSigning: RejectionReason got %q", back.RejectionReason)
 	}
 
 	summary := do.toCorpSigningSummary()
-	if summary.RejectionReason != "materials incomplete" {
+	if summary.RejectionReason != testRejectionReason {
 		t.Errorf("toCorpSigningSummary: RejectionReason got %q", summary.RejectionReason)
 	}
 }

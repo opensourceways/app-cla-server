@@ -171,9 +171,20 @@ func TestCorpSigningPageCondNotCompleted(t *testing.T) {
 		t.Errorf("not-completed should include rejected status, got %v", or[2])
 	}
 
-	if len(sort) != 2 || sort[0].Key != fieldApprovalStatus || sort[0].Value != 1 ||
-		sort[1].Key != fieldDate || sort[1].Value != -1 {
-		t.Errorf("not-completed sort should prioritize pending (status asc, date desc), got %v", sort)
+	if len(sort) != 2 {
+		t.Fatalf("not-completed sort should have 2 stages, got %d: %v", len(sort), sort)
+	}
+	if sort[0].Key != fieldApprovalStatus {
+		t.Errorf("first sort key: got %q, want %q", sort[0].Key, fieldApprovalStatus)
+	}
+	if sort[0].Value != 1 {
+		t.Errorf("approval_status should sort ascending, got %d", sort[0].Value)
+	}
+	if sort[1].Key != fieldDate {
+		t.Errorf("second sort key: got %q, want %q", sort[1].Key, fieldDate)
+	}
+	if sort[1].Value != -1 {
+		t.Errorf("date should sort descending, got %d", sort[1].Value)
 	}
 }
 
@@ -188,7 +199,13 @@ func TestCorpSigningPageCondCompleted(t *testing.T) {
 		t.Errorf("completed filter should exclude rejected, got %v", filter[fieldApprovalStatus])
 	}
 
-	if len(sort) != 1 || sort[0].Key != fieldDate || sort[0].Value != -1 {
-		t.Errorf("completed sort should stay date desc, got %v", sort)
+	if len(sort) != 1 {
+		t.Fatalf("completed sort should have 1 stage, got %d: %v", len(sort), sort)
+	}
+	if sort[0].Key != fieldDate {
+		t.Errorf("completed sort key: got %q, want %q", sort[0].Key, fieldDate)
+	}
+	if sort[0].Value != -1 {
+		t.Errorf("completed date should sort descending, got %d", sort[0].Value)
 	}
 }

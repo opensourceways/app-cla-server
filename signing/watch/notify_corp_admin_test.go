@@ -475,37 +475,41 @@ func TestHandleSendIndividualEmailTokenGenFailed(t *testing.T) {
 }
 
 // TestGenCLAConfirmURL 校验令牌生成入参（link_id/email/new_cla_id/ttl）与链接拼装。
-func TestGenCLAConfirmURL(t *testing.T) {
+func TestGenCLAConfirmURLLink(t *testing.T) {
+	impl, link, is, latestCLA := newIndividualEmailCase()
+	impl.config.CLAConfirmTokenExpiry = 604800
+	impl.claConfirmToken = &fakeCLAConfirmTokenRepo{token: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
+
+	url, days := impl.genCLAConfirmURL(link, is, latestCLA)
+
+	if url != "http://cla.example.com/confirm-cla/link1?t=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
+		t.Fatalf("unexpected confirm url: %s", url)
+	}
+	if days != 7 {
+		t.Fatalf("valid days = %d, want 7", days)
+	}
+}
+
+func TestGenCLAConfirmURLTokenParams(t *testing.T) {
 	impl, link, is, latestCLA := newIndividualEmailCase()
 	impl.config.CLAConfirmTokenExpiry = 604800
 	fake := &fakeCLAConfirmTokenRepo{token: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
 	impl.claConfirmToken = fake
 
-	url, days := impl.genCLAConfirmURL(link, is, latestCLA)
+	impl.genCLAConfirmURL(link, is, latestCLA)
 
-	t.Run("confirm url and validity days", func(t *testing.T) {
-		if url != "http://cla.example.com/confirm-cla/link1?t=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
-			t.Fatalf("unexpected confirm url: %s", url)
-		}
-		if days != 7 {
-			t.Fatalf("valid days = %d, want 7", days)
-		}
-	})
-
-	t.Run("token generation parameters", func(t *testing.T) {
-		if len(fake.addedLinkIds) != 1 || fake.addedLinkIds[0] != "link1" {
-			t.Fatalf("unexpected link ids: %v", fake.addedLinkIds)
-		}
-		if len(fake.addedEmails) != 1 || fake.addedEmails[0] != "alice@example.com" {
-			t.Fatalf("unexpected emails: %v", fake.addedEmails)
-		}
-		if len(fake.addedClaIds) != 1 || fake.addedClaIds[0] != "new-cla-id" {
-			t.Fatalf("unexpected cla ids: %v", fake.addedClaIds)
-		}
-		if len(fake.addedTTLs) != 1 || fake.addedTTLs[0] != 604800*time.Second {
-			t.Fatalf("unexpected ttls: %v", fake.addedTTLs)
-		}
-	})
+	if len(fake.addedLinkIds) != 1 || fake.addedLinkIds[0] != "link1" {
+		t.Fatalf("unexpected link ids: %v", fake.addedLinkIds)
+	}
+	if len(fake.addedEmails) != 1 || fake.addedEmails[0] != "alice@example.com" {
+		t.Fatalf("unexpected emails: %v", fake.addedEmails)
+	}
+	if len(fake.addedClaIds) != 1 || fake.addedClaIds[0] != "new-cla-id" {
+		t.Fatalf("unexpected cla ids: %v", fake.addedClaIds)
+	}
+	if len(fake.addedTTLs) != 1 || fake.addedTTLs[0] != 604800*time.Second {
+		t.Fatalf("unexpected ttls: %v", fake.addedTTLs)
+	}
 }
 
 // TestGenCLAConfirmURLNilRepo 未注入令牌仓储（nil）时应降级为空链接，不 panic。

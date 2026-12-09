@@ -110,3 +110,63 @@ func genPDFFileName(linkID, email, other string) string {
 	s := strings.ReplaceAll(util.EmailSuffix(email), ".", "_")
 	return fmt.Sprintf("%s_%s%s.pdf", linkID, s, other)
 }
+
+func genCLATemplateFileName(linkID, other string) string {
+	return fmt.Sprintf("%s%s.pdf", linkID, other)
+}
+
+func (pg *pdfGenerator) GenCLATemplatePDF(linkID, claFile, claLang string, claFields []models.CLAField) (string, error) {
+	corp := pg.generator(claLang)
+	if corp == nil {
+		return "", fmt.Errorf("unknown cla language:%s", claLang)
+	}
+
+	// unique file names per call: concurrent exports of different CLAs
+	// under the same link must not overwrite each other's files.
+	// genCLATemplateFileName appends ".pdf" itself, so the patterns only
+	// carry the random placeholder.
+	tempPdf, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_tmpl_*"))
+	if err != nil {
+		return "", err
+	}
+	tempPdfPath := tempPdf.Name()
+	tempPdf.Close()
+	defer os.Remove(tempPdfPath)
+
+	if err := genTemplateSignaturePDF(corp, claFields, tempPdfPath); err != nil {
+		return "", err
+	}
+
+	outfile, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_template_*"))
+	if err != nil {
+		return "", err
+	}
+	outfilePath := outfile.Name()
+	outfile.Close()
+
+	if err := appendCorpPDFSignaturePage(pg.pythonBin, claFile, tempPdfPath, outfilePath); err != nil {
+		os.Remove(outfilePath)
+		return "", err
+	}
+
+	return outfilePath, nil
+}
+
+func genTemplateSignaturePDF(c *corpSigningPDF, claFields []models.CLAField, outFile string) error {
+	pdf := c.newPDF()
+
+	pdf.AddPage()
+	orders, titles := BuildCorpContact(claFields)
+	c.addSignature(pdf, map[string]string{}, orders, titles)
+
+	if !util.IsFileNotExist(outFile) {
+		if err := os.Remove(outFile); err != nil {
+			return err
+		}
+	}
+
+	if err := c.end(pdf, outFile); err != nil {
+		return fmt.Errorf("generate template signature pdf failed: %s", err.Error())
+	}
+	return nil
+}

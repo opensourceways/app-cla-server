@@ -2,15 +2,20 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"time"
+
+	"github.com/opensourceways/obs-sdk/go/log"
 
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/claservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
+	"github.com/opensourceways/app-cla-server/signing/domain/emailservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain/userservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/vcservice"
+	"github.com/opensourceways/app-cla-server/util"
 )
 
 func NewCorpSigningService(
@@ -43,6 +48,9 @@ type CorpSigningService interface {
 	AgreeWithLatestCLA(signingId string) error
 	UpdateRepresentative(userId, linkID, signingID, repName, repEmail string) error
 	FindPendingAgreements(userId, linkId string) ([]CorpSigningPendingDTO, error)
+	GetAutoApproval(signingId string) (bool, error)
+	UpdateAutoApproval(signingId string, enabled bool) error
+	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
 }
 
 type corpSigningService struct {
@@ -64,16 +72,108 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 		return err
 	}
 
-	v := cmd.toCorpSigning()
-
-	err := s.repo.Add(&v)
+	existing, found, err := s.repo.FindByEmail(cmd.Link.Id, cmd.Rep.EmailAddr)
 	if err != nil {
+		return err
+	}
+
+	if !found {
+		return s.createSigning(cmd)
+	}
+
+	// rejected applications may be resubmitted: the overwrite resets the
+	// approval status to pending; only approved ones are final
+	if existing.IsApproved() {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+	}
+
+	return s.overwriteExisting(&existing, cmd)
+}
+
+func (s *corpSigningService) createSigning(cmd *CmdToSignCorpCLA) error {
+	v := cmd.toCorpSigning()
+	if err := s.repo.Add(&v); err != nil {
 		if commonRepo.IsErrorDuplicateCreating(err) {
 			return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
 		}
+		return err
 	}
 
-	return err
+	return nil
+}
+
+func (s *corpSigningService) overwriteExisting(existing *domain.CorpSigning, cmd *CmdToSignCorpCLA) error {
+	corpDomain := cmd.Rep.EmailAddr.Domain()
+	conflict, err := s.repo.FindByNameAndDomain(
+		cmd.Link.Id, cmd.CorpName.CorpName(), corpDomain, existing.Id,
+	)
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
+	}
+
+	oldCorpName := existing.Corp.Name.CorpName()
+
+	existing.OverwriteApplication(cmd.CorpName, cmd.Rep, cmd.AllSingingInfo, cmd.Link)
+
+	log.Info("[audit] corp_signing_overwrite",
+		"link_id", cmd.Link.Id,
+		"corp_signing_id", existing.Id,
+		"old_corp_name", oldCorpName,
+		"new_corp_name", cmd.CorpName.CorpName(),
+		"rep_email", util.MaskEmail(cmd.Rep.EmailAddr.EmailAddr()),
+	)
+
+	if err := s.repo.UpdateApplication(existing); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			if latest, e := s.repo.Find(existing.Id); e == nil && latest.IsApproved() {
+				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+			}
+		}
+		return err
+	}
+
+	s.notifyOverwriteToCommunityAdmin(existing, oldCorpName, cmd.CorpName.CorpName())
+	return nil
+}
+
+func (s *corpSigningService) notifyOverwriteToCommunityAdmin(cs *domain.CorpSigning, oldCorpName, newCorpName string) {
+	if s.linkRepo == nil {
+		return
+	}
+
+	link, err := s.linkRepo.Find(cs.Link.Id)
+	if err != nil {
+		log.Error("failed to find link for overwrite notification",
+			"link_id", cs.Link.Id, "error", err)
+		return
+	}
+
+	msg := emailservice.EmailMessage{
+		From:    link.Email.Addr.EmailAddr(),
+		To:      []string{link.Email.Addr.EmailAddr()},
+		Subject: "Corporation signing application has been updated",
+	}
+	fmt.Fprintf(&msg.Content,
+		"The corporation signing application (ID: %s) of \"%s\" has been updated by the applicant. "+
+			"Old company name: %s, New company name: %s. "+
+			"Please review the updated application at your earliest convenience.",
+		cs.Id, link.Org.Alias, oldCorpName, newCorpName,
+	)
+
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("panic in overwrite notification email", "error", r)
+			}
+		}()
+		if err := emailservice.SendEmail(link.Email.Platform, &msg); err != nil {
+			log.Error("failed to send overwrite notification email",
+				"link_id", cs.Link.Id, "error", err)
+		}
+	}()
 }
 
 func (s *corpSigningService) Remove(userId, csId string) error {
@@ -135,19 +235,22 @@ func (s *corpSigningService) List(userId, linkId string) ([]CorpSigningDTO, erro
 	}
 
 	dtos := make([]CorpSigningDTO, len(v))
-
 	for i := range v {
 		item := &v[i]
 
 		dtos[i] = CorpSigningDTO{
-			Id:             item.Id,
-			Date:           item.Date,
-			Language:       item.Link.Language.Language(),
-			CorpName:       item.Corp.Name.CorpName(),
-			RepName:        item.Rep.Name.Name(),
-			RepEmail:       item.Rep.EmailAddr.EmailAddr(),
-			HasAdminAdded:  !item.Admin.IsEmpty(),
-			HasPDFUploaded: item.HasPDF,
+			Id:              item.Id,
+			Version:         item.Version,
+			Date:            item.Date,
+			Language:        item.Link.Language.Language(),
+			CorpName:        item.Corp.Name.CorpName(),
+			RepName:         item.Rep.Name.Name(),
+			RepEmail:        item.Rep.EmailAddr.EmailAddr(),
+			HasAdminAdded:   !item.Admin.IsEmpty(),
+			HasPDFUploaded:  item.HasPDF,
+			AdminAddedDate:  item.Admin.Date,
+			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			RejectionReason: item.RejectionReason,
 		}
 	}
 
@@ -167,19 +270,22 @@ func (s *corpSigningService) ListPage(userId, linkId string, page, pageSize int,
 	}
 
 	dtos := make([]CorpSigningDTO, len(v.Data))
-
 	for i := range v.Data {
 		item := &v.Data[i]
 
 		dtos[i] = CorpSigningDTO{
-			Id:             item.Id,
-			Date:           item.Date,
-			Language:       item.Link.Language.Language(),
-			CorpName:       item.Corp.Name.CorpName(),
-			RepName:        item.Rep.Name.Name(),
-			RepEmail:       item.Rep.EmailAddr.EmailAddr(),
-			HasAdminAdded:  !item.Admin.IsEmpty(),
-			HasPDFUploaded: item.HasPDF,
+			Id:              item.Id,
+			Version:         item.Version,
+			Date:            item.Date,
+			Language:        item.Link.Language.Language(),
+			CorpName:        item.Corp.Name.CorpName(),
+			RepName:         item.Rep.Name.Name(),
+			RepEmail:        item.Rep.EmailAddr.EmailAddr(),
+			HasAdminAdded:   !item.Admin.IsEmpty(),
+			HasPDFUploaded:  item.HasPDF,
+			AdminAddedDate:  item.Admin.Date,
+			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			RejectionReason: item.RejectionReason,
 		}
 	}
 	pageData.Data = dtos
@@ -196,12 +302,11 @@ func (s *corpSigningService) FindCorpSummary(cmd *CmdToFindCorpSummary) ([]CorpS
 
 	r := make([]CorpSummaryDTO, 0, len(v))
 	for i := range v {
-		if item := &v[i]; item.HasManager {
-			r = append(r, CorpSummaryDTO{
-				CorpName:      item.CorpName.CorpName(),
-				CorpSigningId: item.CorpSigningId,
-			})
-		}
+		item := &v[i]
+		r = append(r, CorpSummaryDTO{
+			CorpName:      item.CorpName.CorpName(),
+			CorpSigningId: item.CorpSigningId,
+		})
 	}
 
 	return r, nil
@@ -265,30 +370,19 @@ func (s *corpSigningService) UpdateRepresentative(userId, linkID, signingID, rep
 		return commonRepo.NewErrorResourceNotFound(errors.New("signing not found"))
 	}
 
-	// 创建新的代表信息
-	newRep, err := domain.NewRepresentative(repName, repEmail)
-	if err != nil {
+	oldEmail := cs.Admin.EmailAddr
+	if err = cs.UpdateRepresentative(repName, repEmail); err != nil {
 		return err
 	}
 
-	oldEmail := cs.Rep.EmailAddr
-
-	// 更新代表信息
-	cs.Rep = newRep
-
-	// 同步更新 Admin 信息（管理员登录账号）
-	if cs.Admin.Id != "" {
-		cs.Admin.Representative = newRep
-	}
-
 	// 保存到数据库
-	if err := s.repo.Update(&cs); err != nil {
+	if err = s.repo.Update(&cs); err != nil {
 		return err
 	}
 
 	// 同步更新 User 表中的邮箱
 	if cs.Admin.Id != "" {
-		if err := s.userService.UpdateEmail(cs.Link.Id, oldEmail, newRep.EmailAddr); err != nil {
+		if err = s.userService.UpdateEmail(cs.Link.Id, cs.Id, cs.Admin.Id, oldEmail, cs.Admin.EmailAddr); err != nil {
 			return err
 		}
 	}
@@ -317,4 +411,111 @@ func (s *corpSigningService) FindPendingAgreements(userId, linkId string) ([]Cor
 	}
 
 	return r, nil
+}
+
+func (s *corpSigningService) GetAutoApproval(signingId string) (bool, error) {
+	cs, err := s.repo.Find(signingId)
+	if err != nil {
+		if commonRepo.IsErrorResourceNotFound(err) {
+			err = domain.NewNotFoundDomainError(domain.ErrorCodeCorpSigningNotFound)
+		}
+		return false, err
+	}
+
+	return cs.AutoApproveEmployees, nil
+}
+
+func (s *corpSigningService) UpdateAutoApproval(signingId string, enabled bool) error {
+	cs, err := s.repo.Find(signingId)
+	if err != nil {
+		if commonRepo.IsErrorResourceNotFound(err) {
+			err = domain.NewNotFoundDomainError(domain.ErrorCodeCorpSigningNotFound)
+		}
+		return err
+	}
+
+	if cs.AutoApproveEmployees == enabled {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningAutoApprovalUnchanged)
+	}
+
+	cs.SetAutoApprove(enabled)
+
+	return s.repo.UpdateAutoApprove(&cs)
+}
+
+func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version int, status, reason string) error {
+	cs, err := s.repo.Find(csId)
+	if err != nil {
+		if commonRepo.IsErrorResourceNotFound(err) {
+			err = domain.NewNotFoundDomainError(domain.ErrorCodeCorpSigningNotFound)
+		}
+		return err
+	}
+
+	if _, err := checkIfCommunityManager(userId, cs.Link.Id, s.linkRepo); err != nil {
+		return err
+	}
+
+	if err := cs.SetApprovalStatus(version, status, reason); err != nil {
+		return err
+	}
+
+	if err := s.repo.UpdateApprovalStatus(&cs); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			return domain.NewDomainError(domain.ErrorCodeCorpSigningVersionMismatch)
+		}
+		return err
+	}
+
+	if status == domain.ApprovalStatusRejected {
+		log.Info("[audit] corp_signing_approval_rejected",
+			"link_id", cs.Link.Id,
+			"corp_signing_id", cs.Id,
+			"corp_name", cs.Corp.Name.CorpName(),
+			"rep_email", util.MaskEmail(cs.Rep.EmailAddr.EmailAddr()),
+			"reason", reason,
+			"operator", userId,
+		)
+
+		s.notifyRejectionToApplicant(&cs, reason)
+	}
+
+	return nil
+}
+
+func (s *corpSigningService) notifyRejectionToApplicant(cs *domain.CorpSigning, reason string) {
+	if s.linkRepo == nil {
+		return
+	}
+
+	link, err := s.linkRepo.Find(cs.Link.Id)
+	if err != nil {
+		log.Error("failed to find link for rejection notification",
+			"link_id", cs.Link.Id, "error", err)
+		return
+	}
+
+	msg := emailservice.EmailMessage{
+		From:    link.Email.Addr.EmailAddr(),
+		To:      []string{cs.Rep.EmailAddr.EmailAddr()},
+		Subject: "Corporation signing application has been rejected",
+	}
+	fmt.Fprintf(&msg.Content,
+		"The corporation signing application (ID: %s) of \"%s\" has been rejected by the community manager. "+
+			"Reason: %s. "+
+			"You may update the application and resubmit it for review.",
+		cs.Id, cs.Corp.Name.CorpName(), reason,
+	)
+
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("panic in rejection notification email", "error", r)
+			}
+		}()
+		if err := emailservice.SendEmail(link.Email.Platform, &msg); err != nil {
+			log.Error("failed to send rejection notification email",
+				"link_id", cs.Link.Id, "error", err)
+		}
+	}()
 }

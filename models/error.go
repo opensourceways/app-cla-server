@@ -53,11 +53,24 @@ const (
 	ErrTooManyRequest          ModelErrCode = "too_many_request"
 	ErrUserLoginFrozen         ModelErrCode = "user_login_frozen"
 	ErrUserNotExists           ModelErrCode = "user_not_exists"
+	ErrCaptchaInvalid          ModelErrCode = "captcha_invalid"
 	ErrCLAIsUsed               ModelErrCode = "cla_is_used"
 	ErrLinkIsUsed              ModelErrCode = "link_is_used"
 	ErrNoPermission            ModelErrCode = "no_permission"
 	ErrCLAIsLatest             ModelErrCode = "cla_is_latest"
+	ErrCLANotCorp              ModelErrCode = "cla_not_corp"
+	ErrGenTemplatePDFFailed    ModelErrCode = "gen_template_pdf_failed"
+	ErrGenDiffFailed           ModelErrCode = "gen_diff_failed"
+	ErrNotAllowedCLAPDFSource  ModelErrCode = "not_allowed_cla_pdf_source"
+	ErrAutoApprovalUnchanged   ModelErrCode = "auto_approval_unchanged"
+	ErrAutoApprovalNoManager   ModelErrCode = "auto_approval_no_manager"
 	ErrCLAConfirmTokenInvalid  ModelErrCode = "invalid_cla_confirm_token"
+)
+
+const (
+	ErrCorpSigningAlreadyApproved   ModelErrCode = "corp_signing_already_approved"
+	ErrCorpSigningApprovalUnchanged ModelErrCode = "corp_signing_approval_unchanged"
+	ErrCorpSigningVersionMismatch   ModelErrCode = "corp_signing_version_mismatch"
 )
 
 type IModelError interface {

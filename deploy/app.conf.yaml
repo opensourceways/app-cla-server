@@ -122,6 +122,12 @@ redisdb:
   db:
     address: "{REDISDB_IP}"
     password: "{REDISDB_PASSWORD}"
+  vc_rate_limit:
+    threshold: 10
+    window: 60
+  template_pdf_rate_limit:
+    threshold: 300
+    window: 60
 
 password:
   min_length: 8

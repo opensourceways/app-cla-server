@@ -1,7 +1,7 @@
 package app
 
 import (
-	"github.com/beego/beego/v2/core/logs"
+	"github.com/opensourceways/obs-sdk/go/log"
 
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/claservice"
@@ -30,6 +30,8 @@ type CLAService interface {
 	Remove(cmd *CmdToRemoveCLA) error
 	CLALocalFilePath(domain.CLAIndex) string
 	List(userId, linkId string) ([]CLADTO, []CLADTO, error)
+	CorpCLADetail(linkId, claId string) (CLADetailDTO, error)
+	DiffPreviewCLA(userId, linkId string, claType dp.CLAType, language dp.Language) (string, string, error)
 }
 
 type claService struct {
@@ -63,7 +65,7 @@ func (s *claService) Update(cmd *CmdToUpdateCLA) error {
 	}
 
 	if err = s.cs.SetPendingCLAForLink(cmd.LinkId, cla.Id); err != nil {
-		logs.Error("set pending CLA for link failed: %s, err: %v", cmd.LinkId, err)
+		log.Error("set pending CLA for link failed", "link_id", cmd.LinkId, "error", err)
 	}
 
 	watch.TriggerNotify()
@@ -148,10 +150,11 @@ func (s *claService) List(userId, linkId string) (individuals []CLADTO, corps []
 		item := &v.CLAs[i]
 
 		dto := CLADTO{
-			Id:       item.Id,
-			URL:      item.URL.URL(),
-			Type:     item.Type.CLAType(),
-			Language: item.Language.Language(),
+			Id:        item.Id,
+			URL:       item.URL.URL(),
+			Type:      item.Type.CLAType(),
+			Language:  item.Language.Language(),
+			UpdatedAt: item.UpdatedAt,
 		}
 
 		if dp.IsCLATypeIndividual(item.Type) {
@@ -166,4 +169,42 @@ func (s *claService) List(userId, linkId string) (individuals []CLADTO, corps []
 
 func (s *claService) CLALocalFilePath(index domain.CLAIndex) string {
 	return s.cla.CLALocalFilePath(&index)
+}
+
+func (s *claService) CorpCLADetail(linkId, claId string) (CLADetailDTO, error) {
+	link, err := s.repo.Find(linkId)
+	if err != nil {
+		return CLADetailDTO{}, err
+	}
+
+	cla := link.FindCLA(claId)
+	if cla == nil {
+		return CLADetailDTO{}, domain.NewNotFoundDomainError(domain.ErrorCodeCLANotExists)
+	}
+
+	if dp.IsCLATypeIndividual(cla.Type) {
+		return CLADetailDTO{}, domain.NewDomainError(domain.ErrorCodeCLANotCorp)
+	}
+
+	return CLADetailDTO{
+		Id:        cla.Id,
+		Fileds:    cla.Fields,
+		Language:  cla.Language.Language(),
+		LocalFile: s.cla.CLALocalFilePath(&domain.CLAIndex{LinkId: linkId, CLAId: claId}),
+	}, nil
+}
+
+func (s *claService) DiffPreviewCLA(userId, linkId string, claType dp.CLAType, language dp.Language) (string, string, error) {
+	if _, err := checkIfCommunityManager(userId, linkId, s.repo); err != nil {
+		return "", "", err
+	}
+
+	oldId := s.cla.GetClaId(linkId, claType, language)
+	if oldId == "" {
+		return "", "", nil
+	}
+
+	oldFile := s.cla.CLALocalFilePath(&domain.CLAIndex{LinkId: linkId, CLAId: oldId})
+
+	return oldId, oldFile, nil
 }

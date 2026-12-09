@@ -36,6 +36,14 @@ func ListCLAInstances(userId, linkId string) (CLAOfLink, IModelError) {
 	return claAdapterInstance.List(userId, linkId)
 }
 
+func CorpCLATemplatePDF(linkId, claId string) (string, IModelError) {
+	return claAdapterInstance.CorpCLATemplatePDF(linkId, claId)
+}
+
+func DiffPreviewCLA(userId, linkId string, opt *CLADiffPreviewOpt) (CLADiffPreviewResult, IModelError) {
+	return claAdapterInstance.DiffPreview(userId, linkId, opt)
+}
+
 func RemoveCLAInstance(userId, linkId, claId string) IModelError {
 	return claAdapterInstance.Remove(userId, linkId, claId)
 }
@@ -102,6 +110,14 @@ func FindDiffCLAFileOfCorp(signingId string) (string, IModelError) {
 
 func AgreeCorpCLA(signingId string) IModelError {
 	return corpSigningAdapterInstance.Agree(signingId)
+}
+
+func GetCorpAutoApproval(csId string) (bool, IModelError) {
+	return corpSigningAdapterInstance.GetAutoApproval(csId)
+}
+
+func UpdateCorpAutoApproval(csId string, enabled bool) IModelError {
+	return corpSigningAdapterInstance.UpdateAutoApproval(csId, enabled)
 }
 
 // corp pdf
@@ -194,8 +210,8 @@ func ListCorpEmailDomains(csId string) ([]string, IModelError) {
 }
 
 // corp admin
-func CreateCorporationAdministratorByAdapter(userId, csId string) (string, CorporationManagerCreateOption, IModelError) {
-	return corpAdminAdatperInstance.Add(userId, csId)
+func CreateCorporationAdministratorByAdapter(userId, csId string, version int) (string, CorporationManagerCreateOption, IModelError) {
+	return corpAdminAdatperInstance.Add(userId, csId, version)
 }
 
 // user
@@ -232,6 +248,11 @@ func GenKeyForPasswordRetrieval(opt *PasswordRetrievalKey) (string, IModelError)
 
 func ResetPassword(linkId string, opt *PasswordRetrieval, key string) IModelError {
 	return userAdapterInstance.ResetPassword(linkId, key, opt.Password)
+}
+
+// GetLoginCaptcha returns a new graphic captcha ID and base64-encoded image.
+func GetLoginCaptcha() (string, string, IModelError) {
+	return userAdapterInstance.GetCaptcha()
 }
 
 // migration

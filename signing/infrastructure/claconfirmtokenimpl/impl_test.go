@@ -259,7 +259,7 @@ func TestConsumeRejectsBadFormatWithoutTouchingRedis(t *testing.T) {
 	badTokens := []string{
 		"",
 		"short",
-		strings64('z'),  // wrong charset
+		strings64('z'), // wrong charset
 		tokenOfLen(63), // too short
 		tokenOfLen(65), // too long
 		"ABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCD", // uppercase

@@ -3,9 +3,11 @@ package watch
 import (
 	"time"
 
-	"github.com/beego/beego/v2/core/logs"
+	"github.com/opensourceways/obs-sdk/go/log"
 
+	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
+	"github.com/opensourceways/app-cla-server/util"
 )
 
 var impl *watchingImpl
@@ -25,14 +27,14 @@ func Start(
 
 	impl.start()
 
-	logs.Info("start to watch corp signing")
+	log.Info("start to watch corp signing")
 }
 
 func Stop() {
 	if impl != nil {
 		impl.exit()
 
-		logs.Info("stop watching corp signing")
+		log.Info("stop watching corp signing")
 	}
 }
 
@@ -40,11 +42,14 @@ func Stop() {
 type corpSigning interface {
 	ListTriggered() ([]repositoryimpl.TriggeredCorp, error)
 	ResetTriggered(csId string, version int) error
+	Find(string) (domain.CorpSigning, error)
+	AddEmployee(*domain.CorpSigning, *domain.EmployeeSigning) error
 }
 
 // individualSigning
 type individualSigning interface {
 	RemoveAll(linkId string, domains []string) error
+	FindByDomains(linkId string, domains []string) ([]domain.IndividualSigning, error)
 }
 
 // watchingImpl
@@ -89,7 +94,7 @@ func (impl *watchingImpl) watch() {
 	for {
 		triggered, err := impl.cs.ListTriggered()
 		if err != nil {
-			logs.Error("failed to list triggered corp signings, err: %s", err.Error())
+			log.Error("failed to list triggered corp signings", "error", err)
 		}
 
 		for _, pr := range triggered {
@@ -116,20 +121,85 @@ func (impl *watchingImpl) watch() {
 	}
 }
 
+// handle collects the individual signings of a triggered corp into the corp
+// as disabled employee signings, then soft-deletes them and resets the
+// trigger. Any failure aborts the remaining steps of this round, keeping the
+// data untouched so that the next round can retry safely.
 func (impl *watchingImpl) handle(corp repositoryimpl.TriggeredCorp) {
-	if err := impl.ins.RemoveAll(corp.LinkId, corp.Domains); err != nil {
-		logs.Error(
-			"failed to remove individual signings, csid:%s, err:%s",
-			corp.Id, err.Error(),
-		)
+	cs, err := impl.cs.Find(corp.Id)
+	if err != nil {
+		log.Error("failed to find corp signing when collecting",
+			"corp_signing_id", corp.Id, "error", err)
 
 		return
 	}
 
-	if err := impl.cs.ResetTriggered(corp.Id, corp.Version); err != nil {
-		logs.Error(
-			"failed to reset triggered corp signing, csid:%s, err:%s",
-			corp.Id, err.Error(),
-		)
+	list, err := impl.ins.FindByDomains(corp.LinkId, corp.Domains)
+	if err != nil {
+		log.Error("failed to find individual signings by domains",
+			"corp_signing_id", corp.Id, "link_id", corp.LinkId, "error", err)
+
+		return
 	}
+
+	matched := len(list)
+	collected, skipped := 0, 0
+
+	for i := range list {
+		is := &list[i]
+
+		es := domain.NewCollectedEmployeeSigning(cs.Link.CLAInfo, is.Rep, is.Date, is.AllInfo)
+
+		if err := cs.CollectEmployee(&es); err != nil {
+			// the employee signing already exists, keep it as is
+			skipped++
+
+			continue
+		}
+
+		if err := impl.cs.AddEmployee(&cs, &es); err != nil {
+			log.Error("failed to collect individual signing to employee signing",
+				"corp_signing_id", corp.Id, "error", err)
+
+			return
+		}
+
+		// AddEmployee bumps the doc version, keep the local one aligned
+		cs.Version++
+
+		collected++
+	}
+
+	if err := impl.ins.RemoveAll(corp.LinkId, corp.Domains); err != nil {
+		log.Error("failed to remove individual signings",
+			"corp_signing_id", corp.Id, "error", err)
+
+		return
+	}
+
+	// AddEmployee bumps the doc version, so reload the corp signing to get
+	// the current version and reset the trigger in the same round.
+	cs1, err := impl.cs.Find(corp.Id)
+	if err != nil {
+		log.Error("failed to reload corp signing when collecting",
+			"corp_signing_id", corp.Id, "error", err)
+
+		return
+	}
+
+	if err := impl.cs.ResetTriggered(corp.Id, cs1.Version); err != nil {
+		log.Error("failed to reset triggered corp signing",
+			"corp_signing_id", corp.Id, "error", err)
+
+		return
+	}
+
+	log.Info("collected individual signings to corp",
+		"corp_signing_id", corp.Id,
+		"link_id", corp.LinkId,
+		"matched", matched,
+		"collected", collected,
+		"skipped", skipped,
+		"ts", util.Now(),
+	)
 }

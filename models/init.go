@@ -30,6 +30,9 @@ type corpSigningAdapter interface {
 	Agree(signingId string) IModelError
 	UpdateRepresentative(userId, linkID, signingID string, opt *RepresentativeUpdateOption) IModelError
 	FindPendingAgreements(userId, linkId string) ([]CorporationSigningPendingItem, IModelError)
+	GetAutoApproval(csId string) (bool, IModelError)
+	UpdateAutoApproval(csId string, enabled bool) IModelError
+	UpdateApprovalStatus(userId, csId string, version int, status, reason string) IModelError
 }
 
 func RegisterCorpSigningAdapter(a corpSigningAdapter) {
@@ -65,7 +68,7 @@ func RegisterIndividualSigningAdapter(a individualSigningAdapter) {
 
 // corpAdminAdatper
 type corpAdminAdatper interface {
-	Add(userId, csId string) (string, CorporationManagerCreateOption, IModelError)
+	Add(userId, csId string, version int) (string, CorporationManagerCreateOption, IModelError)
 }
 
 func RegisterCorpAdminAdatper(a corpAdminAdatper) {
@@ -79,6 +82,7 @@ type userAdapter interface {
 	ChangePassword(string, *CorporationManagerChangePassword) IModelError
 	ResetPassword(linkId string, email string, password []byte) IModelError
 	GenKeyForPasswordRetrieval(linkId string, email string) (string, IModelError)
+	GetCaptcha() (id string, imageBase64 string, err IModelError)
 }
 
 func RegisterUserAdapter(a userAdapter) {
@@ -145,6 +149,8 @@ type claAdapter interface {
 	Remove(userId, linkId, claId string) IModelError
 	CLALocalFilePath(linkId, claId string) string
 	List(userId, linkId string) (CLAOfLink, IModelError)
+	CorpCLATemplatePDF(linkId, claId string) (string, IModelError)
+	DiffPreview(userId, linkId string, opt *CLADiffPreviewOpt) (CLADiffPreviewResult, IModelError)
 }
 
 func RegisterCLAAdapter(a claAdapter) {

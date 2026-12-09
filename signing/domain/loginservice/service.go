@@ -1,7 +1,7 @@
 package loginservice
 
 import (
-	"github.com/beego/beego/v2/core/logs"
+	"github.com/opensourceways/obs-sdk/go/log"
 
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
@@ -33,6 +33,13 @@ func NewLoginService(
 type LoginService interface {
 	LoginByAccount(linkId string, a dp.Account, p dp.Password) (domain.User, domain.Login, error)
 	LoginByEmail(linkId string, e dp.EmailAddr, p dp.Password) (domain.User, domain.Login, error)
+	// NeedCaptcha returns true when the given login ID has accumulated enough
+	// failures to require graphic captcha on the next attempt.
+	NeedCaptcha(id string) (bool, error)
+	// ClearLoginFailure clears the login failure record after successful captcha verification.
+	ClearLoginFailure(id string) error
+	// GetLoginInfo returns the login info for the given id.
+	GetLoginInfo(id string) (*domain.Login, error)
 }
 
 type loginService struct {
@@ -96,7 +103,7 @@ func (s *loginService) login(find func() (domain.User, error), p dp.Password, li
 	if s.isCorrectPassword(p, u.Password) {
 		if lv.HasFailure() {
 			if err1 := s.repo.Delete(lid); err1 != nil {
-				logs.Error("delete login info failed, err:%s", err1.Error())
+				log.Error("delete login info failed", "error", err1)
 			}
 		}
 
@@ -115,7 +122,7 @@ func (s *loginService) failToLogin(l *domain.Login) error {
 	}
 
 	if err1 := s.repo.Add(l); err1 != nil {
-		logs.Error("save login info failed, err: %s", err1.Error())
+		log.Error("save login info failed", "error", err1)
 	}
 
 	return err
@@ -123,4 +130,31 @@ func (s *loginService) failToLogin(l *domain.Login) error {
 
 func (s *loginService) isCorrectPassword(p dp.Password, ciphertext []byte) bool {
 	return s.encrypt.IsSame(p.Password(), ciphertext)
+}
+
+func (s *loginService) NeedCaptcha(id string) (bool, error) {
+	lv, err := s.repo.Find(id)
+	if err != nil {
+		if commonRepo.IsErrorResourceNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+
+	return lv.NeedCaptcha(), nil
+}
+
+func (s *loginService) ClearLoginFailure(id string) error {
+	return s.repo.Delete(id)
+}
+
+func (s *loginService) GetLoginInfo(id string) (*domain.Login, error) {
+	lv, err := s.repo.Find(id)
+	if err != nil {
+		if commonRepo.IsErrorResourceNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &lv, nil
 }

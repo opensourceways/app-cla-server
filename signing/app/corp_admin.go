@@ -21,7 +21,7 @@ func NewCorpAdminService(
 }
 
 type CorpAdminService interface {
-	Add(userId, csId string) (string, ManagerDTO, error)
+	Add(userId, csId string, version int) (string, ManagerDTO, error)
 }
 
 type corpAdminService struct {
@@ -30,7 +30,7 @@ type corpAdminService struct {
 	userService userservice.UserService
 }
 
-func (s *corpAdminService) Add(userId, csId string) (linkId string, dto ManagerDTO, err error) {
+func (s *corpAdminService) Add(userId, csId string, version int) (linkId string, dto ManagerDTO, err error) {
 	cs, err := s.repo.Find(csId)
 	if err != nil {
 		return
@@ -42,7 +42,7 @@ func (s *corpAdminService) Add(userId, csId string) (linkId string, dto ManagerD
 		return
 	}
 
-	if err = cs.CanSetAdmin(); err != nil {
+	if err = cs.CanSetAdmin(version); err != nil {
 		return
 	}
 

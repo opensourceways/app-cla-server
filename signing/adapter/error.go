@@ -54,6 +54,24 @@ func codeMap(code string) models.ModelErrCode {
 	case domain.ErrorCodeCorpSigningCLAIsLatest:
 		return models.ErrCLAIsLatest
 
+	case domain.ErrorCodeCorpSigningAutoApprovalUnchanged:
+		return models.ErrAutoApprovalUnchanged
+
+	case domain.ErrorCodeCorpSigningAutoApprovalNoManager:
+		return models.ErrAutoApprovalNoManager
+
+	case domain.ErrorCodeCorpSigningAlreadyApproved:
+		return models.ErrCorpSigningAlreadyApproved
+
+	case domain.ErrorCodeCorpSigningApprovalUnchanged:
+		return models.ErrCorpSigningApprovalUnchanged
+
+	case domain.ErrorCodeCorpSigningInvalidApprovalStatus:
+		return models.ErrBadRequestParameter
+
+	case domain.ErrorCodeCorpSigningVersionMismatch:
+		return models.ErrCorpSigningVersionMismatch
+
 	// corp pdf
 	case domain.ErrorCodeCorpPDFNotFound:
 		return models.ErrUnuploaed
@@ -124,6 +142,9 @@ func codeMap(code string) models.ModelErrCode {
 	case domain.ErrorCodeCLACanNotRemove:
 		return models.ErrCLAIsUsed
 
+	case domain.ErrorCodeCLANotCorp:
+		return models.ErrCLANotCorp
+
 	// link
 	case domain.ErrorCodeLinkNotExists:
 		return models.ErrNoLink
@@ -144,6 +165,9 @@ func codeMap(code string) models.ModelErrCode {
 
 	case domain.ErrorCodeNoPermission:
 		return models.ErrNoPermission
+
+	case domain.ErrorCodeCaptchaInvalid:
+		return models.ErrCaptchaInvalid
 
 	default:
 		return models.ErrBadRequestParameter

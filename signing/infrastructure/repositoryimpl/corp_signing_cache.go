@@ -52,9 +52,12 @@ type cachedCorpSigningSummary struct {
 	AdminId    string `json:"admin_id"`
 	AdminName  string `json:"admin_name"`
 	AdminEmail string `json:"admin_email"`
+	AdminDate  string `json:"admin_date"`
 	// Notify
 	ClaNotifyCount int   `json:"cla_notify_count"`
 	ClaNotifyTime  int64 `json:"cla_notify_time"`
+	// Approval
+	ApprovalStatus string `json:"approval_status"`
 }
 
 func toCache(p repository.CorpSigningSummaryPage) cachedCorpSigningPage {
@@ -83,8 +86,10 @@ func toCache(p repository.CorpSigningSummaryPage) cachedCorpSigningPage {
 			AdminId:            s.Admin.Id,
 			AdminName:          adminName,
 			AdminEmail:         adminEmail,
+			AdminDate:          s.Admin.Date,
 			ClaNotifyCount:     s.ClaNotifyCount,
 			ClaNotifyTime:      s.ClaNotifyTime,
+			ApprovalStatus:     s.ApprovalStatus,
 		}
 	}
 	return cachedCorpSigningPage{Total: p.Total, Data: items}
@@ -101,6 +106,7 @@ func fromCache(c cachedCorpSigningPage) repository.CorpSigningSummaryPage {
 			CLANotify:      s.CLANotify,
 			ClaNotifyCount: s.ClaNotifyCount,
 			ClaNotifyTime:  s.ClaNotifyTime,
+			ApprovalStatus: s.ApprovalStatus,
 			Link: domain.LinkInfo{
 				Id: s.LinkId,
 				CLAInfo: domain.CLAInfo{
@@ -123,6 +129,7 @@ func fromCache(c cachedCorpSigningPage) repository.CorpSigningSummaryPage {
 					Name:      dp.CreateName(s.AdminName),
 					EmailAddr: dp.CreateEmailAddr(s.AdminEmail),
 				},
+				Date: s.AdminDate,
 			},
 		}
 	}
@@ -353,10 +360,26 @@ func (c *cachedCorpSigning) Update(cs *domain.CorpSigning) error {
 	return err
 }
 
+func (c *cachedCorpSigning) UpdateApplication(cs *domain.CorpSigning) error {
+	err := c.repo.UpdateApplication(cs)
+	if err == nil {
+		go c.invalidateLink(cs.Link.Id)
+	}
+	return err
+}
+
 // --- pass-through for all other methods ---
 
 func (c *cachedCorpSigning) Find(index string) (domain.CorpSigning, error) {
 	return c.repo.Find(index)
+}
+
+func (c *cachedCorpSigning) FindByEmail(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+	return c.repo.FindByEmail(linkId, email)
+}
+
+func (c *cachedCorpSigning) FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error) {
+	return c.repo.FindByNameAndDomain(linkId, corpName, corpDomain, excludeId)
 }
 
 func (c *cachedCorpSigning) FindAll(linkId string) ([]repository.CorpSigningSummary, error) {
@@ -437,6 +460,18 @@ func (c *cachedCorpSigning) UpdateClaId(cs *domain.CorpSigning) error {
 
 func (c *cachedCorpSigning) UpdateCLANotify(summary *repository.CorpSigningSummary) error {
 	return c.repo.UpdateCLANotify(summary)
+}
+
+func (c *cachedCorpSigning) UpdateAutoApprove(cs *domain.CorpSigning) error {
+	return c.repo.UpdateAutoApprove(cs)
+}
+
+func (c *cachedCorpSigning) UpdateApprovalStatus(cs *domain.CorpSigning) error {
+	err := c.repo.UpdateApprovalStatus(cs)
+	if err == nil {
+		go c.invalidateLink(cs.Link.Id)
+	}
+	return err
 }
 
 func (c *cachedCorpSigning) ListTriggered() ([]TriggeredCorp, error) {

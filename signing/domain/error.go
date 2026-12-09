@@ -17,10 +17,16 @@ const (
 
 	ErrorCodeCorpPDFNotFound = "corp_pdf_not_found"
 
-	ErrorCodeCorpSigningNotFound     = "corp_signing_not_found"
-	ErrorCodeCorpSigningReSigning    = "corp_signing_resigning"
-	ErrorCodeCorpSigningCanNotDelete = "corp_signing_can_not_delete"
-	ErrorCodeCorpSigningCLAIsLatest  = "corp_signing_cla_is_latest"
+	ErrorCodeCorpSigningNotFound              = "corp_signing_not_found"
+	ErrorCodeCorpSigningReSigning             = "corp_signing_resigning"
+	ErrorCodeCorpSigningCanNotDelete          = "corp_signing_can_not_delete"
+	ErrorCodeCorpSigningCLAIsLatest           = "corp_signing_cla_is_latest"
+	ErrorCodeCorpSigningAutoApprovalUnchanged = "corp_signing_auto_approval_unchanged"
+	ErrorCodeCorpSigningAutoApprovalNoManager = "corp_signing_auto_approval_no_manager"
+	ErrorCodeCorpSigningAlreadyApproved       = "corp_signing_already_approved"
+	ErrorCodeCorpSigningApprovalUnchanged     = "corp_signing_approval_unchanged"
+	ErrorCodeCorpSigningInvalidApprovalStatus = "corp_signing_invalid_approval_status"
+	ErrorCodeCorpSigningVersionMismatch       = "corp_signing_version_mismatch"
 
 	ErrorCodeCorpEmailDomainExists   = "corp_email_domain_exists"
 	ErrorCodeCorpEmailDomainNotMatch = "corp_email_domain_not_match"
@@ -54,9 +60,12 @@ const (
 
 	ErrorCodeAccessTokenInvalid = "access_token_invalid"
 
+	ErrorCodeCaptchaInvalid = "captcha_invalid"
+
 	ErrorCodeCLAExists       = "cla_exists"
 	ErrorCodeCLANotExists    = "cla_not_exists"
 	ErrorCodeCLACanNotRemove = "cla_can_not_remove"
+	ErrorCodeCLANotCorp      = "cla_not_corp"
 
 	ErrorCodeLinkExists       = "link_exists"
 	ErrorCodeLinkNotExists    = "link_not_exists"

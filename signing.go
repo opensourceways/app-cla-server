@@ -16,6 +16,7 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/userservice"
 	"github.com/opensourceways/app-cla-server/signing/domain/vcservice"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/accesstokenimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/captchaimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/claconfirmtokenimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/encryptionimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/limiterimpl"
@@ -23,11 +24,13 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/loginimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/messageimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/passwordimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/pdfratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randombytesimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randomcodeimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/smtpimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/symmetricencryptionimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/vcratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/watch"
 )
 
@@ -45,6 +48,13 @@ func initSigning(cfg *config.Config) error {
 	if err := mongodb.EnsureIndexes(
 		cfg.Mongodb.Collections.CorpSigning,
 		repositoryimpl.CorpSigningIndexes(),
+	); err != nil {
+		return err
+	}
+
+	if err := mongodb.EnsureIndexes(
+		cfg.Mongodb.Collections.IndividualSigning,
+		repositoryimpl.IndividualSigningIndexes(),
 	); err != nil {
 		return err
 	}
@@ -121,7 +131,10 @@ func initSigning(cfg *config.Config) error {
 	)
 
 	models.RegisterCorpEmailDomainAdapter(
-		adapter.NewCorpEmailDomainAdapter(app.NewCorpEmailDomainService(vcService, repo)),
+		adapter.NewCorpEmailDomainAdapter(
+			app.NewCorpEmailDomainService(vcService, repo),
+			cfg.Domain.Config.InvalidCorpEmailDomains(),
+		),
 	)
 
 	models.RegisterCorpPDFAdapter(
@@ -132,7 +145,12 @@ func initSigning(cfg *config.Config) error {
 		adapter.NewUserAdapter(
 			app.NewUserService(
 				userService, loginService, repo, symmetric, ur,
-				interval, vcService, privacyVersion,
+				interval, vcService,
+				captchaimpl.NewCaptchaImpl(
+					redisdb.DAO(),
+					&cfg.Redisdb.Captcha,
+				),
+				privacyVersion,
 			),
 		),
 	)
@@ -187,6 +205,9 @@ func initSigning(cfg *config.Config) error {
 		cfg.Domain.MaxSizeOfCLAContent,
 		cfg.Domain.FileTypeOfCLAContent,
 		cfg.Domain.SourceOfCLAPDF,
+		cfg.PDF.PythonBin,
+		cfg.Watch.CLAUpdateConfig.PythonRetryTimes,
+		cfg.PDF.PDFOutDir,
 	)
 
 	models.RegisterCLAAdapter(claAapter)
@@ -212,6 +233,14 @@ func initSigning(cfg *config.Config) error {
 		repositoryimpl.NewPrivacyConsentRecord(
 			mongodb.DAO(cfg.Mongodb.Collections.PrivacyConsent),
 		),
+	)
+
+	controllers.InitVCRateLimiter(
+		vcratelimitimpl.NewVCRateLimiter(redisdb.DAO(), &cfg.Redisdb.VCRateLimit),
+	)
+
+	controllers.InitPDFRateLimiter(
+		pdfratelimitimpl.NewPDFRateLimiter(redisdb.DAO(), &cfg.Redisdb.TemplatePDFRateLimit),
 	)
 
 	// watch

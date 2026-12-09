@@ -3,7 +3,6 @@ package app
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -13,18 +12,6 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 	"github.com/opensourceways/app-cla-server/signing/domain/repository"
 )
-
-func TestMain(m *testing.M) {
-	dp.Init(&dp.Config{
-		MaxLengthOfName:     100,
-		MaxLengthOfTitle:    200,
-		MaxLengthOfEmail:    200,
-		MaxLengthOfAccount:  100,
-		MaxLengthOfCorpName: 200,
-	})
-
-	os.Exit(m.Run())
-}
 
 // ---- fakes ----
 
@@ -81,14 +68,14 @@ func (f *fakeCLAService) GetClaId(linkId string, claType dp.CLAType, language dp
 	return f.claId
 }
 
-type fakeLinkRepo struct {
+type fakeLinkRepoForConfirm struct {
 	repository.Link
 
 	link    domain.Link
 	findErr error
 }
 
-func (f *fakeLinkRepo) Find(linkId string) (domain.Link, error) {
+func (f *fakeLinkRepoForConfirm) Find(linkId string) (domain.Link, error) {
 	if f.findErr != nil {
 		return domain.Link{}, f.findErr
 	}
@@ -137,7 +124,7 @@ func TestConfirmByTokenSuccess(t *testing.T) {
 	}
 	repo := &fakeIndividualSigningRepo{sign: signedIndividual("7")}
 	cla := &fakeCLAService{claId: "9"}
-	linkRepo := &fakeLinkRepo{link: domain.Link{Id: "link1", Org: domain.OrgInfo{Alias: "openeuler"}}}
+	linkRepo := &fakeLinkRepoForConfirm{link: domain.Link{Id: "link1", Org: domain.OrgInfo{Alias: "openeuler"}}}
 
 	dto, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
 	if err != nil {
@@ -192,7 +179,7 @@ func TestConfirmByTokenInvalidTokenVariants(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			repo := &fakeIndividualSigningRepo{findErr: commonRepo.NewErrorResourceNotFound(errors.New("no record"))}
-			s := newServiceForConfirm(c.token, repo, &fakeCLAService{claId: "9"}, &fakeLinkRepo{})
+			s := newServiceForConfirm(c.token, repo, &fakeCLAService{claId: "9"}, &fakeLinkRepoForConfirm{})
 
 			_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
 			if !domain.IsErrorOf(err, domain.ErrorCodeCLAConfirmTokenInvalid) {
@@ -215,7 +202,7 @@ func TestConfirmByTokenRepoErrorPassesThrough(t *testing.T) {
 		},
 		&fakeIndividualSigningRepo{findErr: dbErr},
 		&fakeCLAService{claId: "9"},
-		&fakeLinkRepo{},
+		&fakeLinkRepoForConfirm{},
 	)
 
 	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"}); !errors.Is(err, dbErr) {
@@ -230,7 +217,7 @@ func TestConfirmByTokenRedisErrorPassesThrough(t *testing.T) {
 		&fakeCLAConfirmToken{err: redisErr},
 		&fakeIndividualSigningRepo{},
 		&fakeCLAService{claId: "9"},
-		&fakeLinkRepo{},
+		&fakeLinkRepoForConfirm{},
 	)
 
 	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"}); !errors.Is(err, redisErr) {
@@ -245,7 +232,7 @@ func TestConfirmByTokenCLANotExists(t *testing.T) {
 		},
 		&fakeIndividualSigningRepo{sign: signedIndividual("7")},
 		&fakeCLAService{claId: ""}, // no latest cla
-		&fakeLinkRepo{},
+		&fakeLinkRepoForConfirm{},
 	)
 
 	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
@@ -261,7 +248,7 @@ func TestConfirmByTokenAlreadyLatest(t *testing.T) {
 		},
 		&fakeIndividualSigningRepo{sign: signedIndividual("9")},
 		&fakeCLAService{claId: "9"}, // signing already on the latest cla
-		&fakeLinkRepo{},
+		&fakeLinkRepoForConfirm{},
 	)
 
 	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
@@ -280,7 +267,7 @@ func TestConfirmByTokenSaveError(t *testing.T) {
 		},
 		repo,
 		&fakeCLAService{claId: "9"},
-		&fakeLinkRepo{},
+		&fakeLinkRepoForConfirm{},
 	)
 
 	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"}); !errors.Is(err, saveErr) {
@@ -295,7 +282,7 @@ func TestConfirmByTokenSuccessWithoutOrgAlias(t *testing.T) {
 		},
 		&fakeIndividualSigningRepo{sign: signedIndividual("7")},
 		&fakeCLAService{claId: "9"},
-		&fakeLinkRepo{findErr: errors.New("link not found")}, // degraded: no org alias
+		&fakeLinkRepoForConfirm{findErr: errors.New("link not found")}, // degraded: no org alias
 	)
 
 	dto, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})

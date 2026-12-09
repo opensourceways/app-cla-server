@@ -160,9 +160,13 @@ func (adapter *corpSigningAdatper) List(userId, linkId string) (
 				CLALanguage:     item.Language,
 				CorporationName: item.CorpName,
 			},
-			Id:          item.Id,
-			AdminAdded:  item.HasAdminAdded,
-			PDFUploaded: item.HasPDFUploaded,
+			Id:              item.Id,
+			Version:         item.Version,
+			AdminAdded:      item.HasAdminAdded,
+			PDFUploaded:     item.HasPDFUploaded,
+			AdminAddedDate:  item.AdminAddedDate,
+			ApprovalStatus:  item.ApprovalStatus,
+			RejectionReason: item.RejectionReason,
 		}
 	}
 
@@ -194,9 +198,13 @@ func (adapter *corpSigningAdatper) ListPage(userId, linkId string, page, pageSiz
 				CLALanguage:     item.Language,
 				CorporationName: item.CorpName,
 			},
-			Id:          item.Id,
-			AdminAdded:  item.HasAdminAdded,
-			PDFUploaded: item.HasPDFUploaded,
+			Id:              item.Id,
+			Version:         item.Version,
+			AdminAdded:      item.HasAdminAdded,
+			PDFUploaded:     item.HasPDFUploaded,
+			AdminAddedDate:  item.AdminAddedDate,
+			ApprovalStatus:  item.ApprovalStatus,
+			RejectionReason: item.RejectionReason,
 		}
 	}
 	pageData.Total = v.Total
@@ -236,6 +244,31 @@ func (adapter *corpSigningAdatper) FindDiffCLAFile(signingId string) (string, mo
 
 func (adapter *corpSigningAdatper) Agree(signingId string) models.IModelError {
 	if err := adapter.s.AgreeWithLatestCLA(signingId); err != nil {
+		return toModelError(err)
+	}
+
+	return nil
+}
+
+func (adapter *corpSigningAdatper) GetAutoApproval(csId string) (bool, models.IModelError) {
+	enabled, err := adapter.s.GetAutoApproval(csId)
+	if err != nil {
+		return false, toModelError(err)
+	}
+
+	return enabled, nil
+}
+
+func (adapter *corpSigningAdatper) UpdateAutoApproval(csId string, enabled bool) models.IModelError {
+	if err := adapter.s.UpdateAutoApproval(csId, enabled); err != nil {
+		return toModelError(err)
+	}
+
+	return nil
+}
+
+func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, version int, status, reason string) models.IModelError {
+	if err := adapter.s.UpdateApprovalStatus(userId, csId, version, status, reason); err != nil {
 		return toModelError(err)
 	}
 

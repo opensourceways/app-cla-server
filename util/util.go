@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -87,7 +86,7 @@ func Mkdir(p string) error {
 }
 
 func LoadFromYaml(path string, cfg interface{}) error {
-	b, err := ioutil.ReadFile(path)
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -98,7 +97,7 @@ func LoadFromYaml(path string, cfg interface{}) error {
 }
 
 func NewTemplate(name, path string) (*template.Template, error) {
-	txtStr, err := ioutil.ReadFile(path)
+	txtStr, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to new template: read template file failed: %s", err.Error())
 	}

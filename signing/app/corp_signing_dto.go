@@ -16,11 +16,12 @@ type CmdToSignCorpCLA struct {
 
 func (cmd *CmdToSignCorpCLA) toCorpSigning() domain.CorpSigning {
 	return domain.CorpSigning{
-		Date:    util.Date(),
-		Link:    cmd.Link,
-		Rep:     cmd.Rep,
-		Corp:    domain.NewCorporation(cmd.CorpName, cmd.Rep.EmailAddr),
-		AllInfo: cmd.AllSingingInfo,
+		Date:           util.Date(),
+		Link:           cmd.Link,
+		Rep:            cmd.Rep,
+		Corp:           domain.NewCorporation(cmd.CorpName, cmd.Rep.EmailAddr),
+		AllInfo:        cmd.AllSingingInfo,
+		ApprovalStatus: domain.ApprovalStatusPending,
 	}
 }
 
@@ -37,14 +38,18 @@ type CorpSigningPageDTO struct {
 }
 
 type CorpSigningDTO struct {
-	Id             string `json:"id"`
-	Date           string `json:"date"`
-	Language       string `json:"cla_language"`
-	CorpName       string `json:"corporation_name"`
-	RepName        string `json:"rep_name"`
-	RepEmail       string `json:"rep_email"`
-	HasAdminAdded  bool   `json:"has_admin_added"`
-	HasPDFUploaded bool   `json:"has_pdf_uploaded"`
+	Id              string `json:"id"`
+	Version         int    `json:"version"`
+	Date            string `json:"date"`
+	Language        string `json:"cla_language"`
+	CorpName        string `json:"corporation_name"`
+	RepName         string `json:"rep_name"`
+	RepEmail        string `json:"rep_email"`
+	HasAdminAdded   bool   `json:"has_admin_added"`
+	HasPDFUploaded  bool   `json:"has_pdf_uploaded"`
+	AdminAddedDate  string `json:"admin_added_date"`
+	ApprovalStatus  string `json:"approval_status"`
+	RejectionReason string `json:"rejection_reason"`
 }
 
 type CorpSigningInfoDTO struct {
@@ -65,11 +70,11 @@ type CorpSummaryDTO struct {
 }
 
 type CorpSigningPendingDTO struct {
-	Id              string
-	CorpName        string
-	AdminEmail      string
-	SignedCLAId     string
-	PendingCLAId    string
-	NotifyCount     int
-	LastNotifyTime  int64
+	Id             string
+	CorpName       string
+	AdminEmail     string
+	SignedCLAId    string
+	PendingCLAId   string
+	NotifyCount    int
+	LastNotifyTime int64
 }

@@ -10,12 +10,15 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/accesstokenimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/captchaimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/localclaimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/loginimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/passwordimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/pdfratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/smtpimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/symmetricencryptionimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/vcratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/watch"
 	"github.com/opensourceways/app-cla-server/util"
 )
@@ -48,6 +51,10 @@ type redisdbConfig struct {
 	DB          redisdb.Config         `json:"db"`
 	Login       loginimpl.Config       `json:"login"`
 	AccessToken accesstokenimpl.Config `json:"access_token"`
+	Captcha     captchaimpl.Config     `json:"captcha"`
+	VCRateLimit vcratelimitimpl.Config `json:"vc_rate_limit"`
+
+	TemplatePDFRateLimit pdfratelimitimpl.Config `json:"template_pdf_rate_limit"`
 }
 
 type Config struct {
@@ -77,6 +84,9 @@ func (cfg *Config) ConfigItems() []interface{} {
 		&cfg.Redisdb.DB,
 		&cfg.Redisdb.Login,
 		&cfg.Redisdb.AccessToken,
+		&cfg.Redisdb.Captcha,
+		&cfg.Redisdb.VCRateLimit,
+		&cfg.Redisdb.TemplatePDFRateLimit,
 		&cfg.Password,
 		&cfg.LocalCLA,
 		&cfg.Symmetric,

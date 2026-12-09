@@ -5,10 +5,10 @@ import "time"
 // CLAConfirmTokenPayload is the server-side data bound to a one-time
 // cla confirm token. It is stored in redis and never exposed to clients.
 type CLAConfirmTokenPayload struct {
-	LinkId    string
-	Email     string
-	NewCLAId  string
-	IssuedAt  time.Time
+	LinkId   string
+	Email    string
+	NewCLAId string
+	IssuedAt time.Time
 }
 
 // CLAConfirmToken manages one-time tokens for confirming individual CLA

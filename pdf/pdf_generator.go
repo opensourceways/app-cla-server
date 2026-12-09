@@ -122,8 +122,10 @@ func (pg *pdfGenerator) GenCLATemplatePDF(linkID, claFile, claLang string, claFi
 	}
 
 	// unique file names per call: concurrent exports of different CLAs
-	// under the same link must not overwrite each other's files
-	tempPdf, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_tmpl_*.pdf"))
+	// under the same link must not overwrite each other's files.
+	// genCLATemplateFileName appends ".pdf" itself, so the patterns only
+	// carry the random placeholder.
+	tempPdf, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_tmpl_*"))
 	if err != nil {
 		return "", err
 	}
@@ -135,7 +137,7 @@ func (pg *pdfGenerator) GenCLATemplatePDF(linkID, claFile, claLang string, claFi
 		return "", err
 	}
 
-	outfile, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_template_*.pdf"))
+	outfile, err := os.CreateTemp(pg.pdfOutDir, genCLATemplateFileName(linkID, "_template_*"))
 	if err != nil {
 		return "", err
 	}

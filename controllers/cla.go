@@ -23,7 +23,8 @@ func (ctl *CLAController) Prepare() {
 
 func (ctl *CLAController) shouldSkipPermission() bool {
 	return ctl.isGetRequest() &&
-		!strings.HasSuffix(ctl.routerPattern(), "/:link_id")
+		!strings.HasSuffix(ctl.routerPattern(), "/:link_id") &&
+		!strings.HasSuffix(ctl.routerPattern(), "/preview")
 }
 
 // @Title Add
@@ -143,6 +144,11 @@ func (ctl *CLAController) TemplatePDF() {
 	action := "export cla template pdf"
 	linkID := ctl.GetString(":link_id")
 	claId := ctl.GetString(":id")
+
+	if fr := ctl.checkTemplatePDFRateLimit(); fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
 
 	file, err := models.CorpCLATemplatePDF(linkID, claId)
 	if err != nil {

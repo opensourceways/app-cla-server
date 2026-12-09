@@ -23,6 +23,7 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/loginimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/messageimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/passwordimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/pdfratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randombytesimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randomcodeimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
@@ -231,6 +232,10 @@ func initSigning(cfg *config.Config) error {
 
 	controllers.InitVCRateLimiter(
 		vcratelimitimpl.NewVCRateLimiter(redisdb.DAO(), &cfg.Redisdb.VCRateLimit),
+	)
+
+	controllers.InitPDFRateLimiter(
+		pdfratelimitimpl.NewPDFRateLimiter(redisdb.DAO(), &cfg.Redisdb.TemplatePDFRateLimit),
 	)
 
 	// watch

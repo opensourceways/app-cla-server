@@ -312,16 +312,18 @@ func (adapter *claAdatper) DiffPreview(userId, linkId string, opt *models.CLADif
 		return models.CLADiffPreviewResult{}, merr
 	}
 
+	// authentication runs before the download to reject unauthorized
+	// callers without downloading their file
+	_, oldFile, err := adapter.s.DiffPreviewCLA(userId, linkId, claType, language)
+	if err != nil {
+		return models.CLADiffPreviewResult{}, toModelError(err)
+	}
+
 	newFile, merr := adapter.downloadToTempFile(opt.URL)
 	if merr != nil {
 		return models.CLADiffPreviewResult{}, merr
 	}
 	defer os.Remove(newFile)
-
-	_, oldFile, err := adapter.s.DiffPreviewCLA(userId, linkId, claType, language)
-	if err != nil {
-		return models.CLADiffPreviewResult{}, toModelError(err)
-	}
 
 	if oldFile == "" {
 		return models.CLADiffPreviewResult{IsNew: true, DiffHTML: ""}, nil

@@ -3,6 +3,7 @@ package pdf
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/opensourceways/app-cla-server/models"
@@ -166,6 +167,9 @@ func TestGenCLATemplatePDFSuccess(t *testing.T) {
 	}
 	if outfile == "" {
 		t.Error("expected non-empty outfile path")
+	}
+	if strings.HasSuffix(outfile, ".pdf.pdf") {
+		t.Errorf("outfile should not carry a double .pdf extension: %s", outfile)
 	}
 }
 

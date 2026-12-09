@@ -52,7 +52,7 @@ func TestCLAControllerShouldSkipPermission(t *testing.T) {
 		{"Update PUT /:link_id", http.MethodPut, routePatternList, false},
 		{"Delete DELETE /:link_id/:id", http.MethodDelete, "/:link_id/:id", false},
 		{"DiffPreview POST /:link_id/diff-preview", http.MethodPost, "/:link_id/diff-preview", false},
-		{"PreviewPDF GET /:link_id/:id/preview", http.MethodGet, "/:link_id/:id/preview", true},
+		{"PreviewPDF GET /:link_id/:id/preview", http.MethodGet, "/:link_id/:id/preview", false},
 	}
 
 	for _, tt := range tests {

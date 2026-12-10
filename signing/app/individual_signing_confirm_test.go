@@ -20,8 +20,10 @@ const testAliceEmail = "alice@example.com"
 type fakeCLAConfirmToken struct {
 	repository.CLAConfirmToken
 
-	payload repository.CLAConfirmTokenPayload
-	err     error
+	payload  repository.CLAConfirmTokenPayload
+	err      error
+	checkOK  bool
+	checkErr error
 }
 
 func (f *fakeCLAConfirmToken) Consume(token string) (repository.CLAConfirmTokenPayload, error) {
@@ -30,6 +32,14 @@ func (f *fakeCLAConfirmToken) Consume(token string) (repository.CLAConfirmTokenP
 	}
 
 	return f.payload, nil
+}
+
+func (f *fakeCLAConfirmToken) Check(token string) (bool, error) {
+	if f.checkErr != nil {
+		return false, f.checkErr
+	}
+
+	return f.checkOK, nil
 }
 
 type fakeIndividualSigningRepo struct {
@@ -175,6 +185,37 @@ func TestConfirmByTokenSuccessResultDTO(t *testing.T) {
 	}
 	if dto.LinkId != "link1" || dto.ClaId != "9" {
 		t.Fatalf("audit context = %+v", dto)
+	}
+}
+
+func TestCheckCLAConfirmTokenValid(t *testing.T) {
+	token := &fakeCLAConfirmToken{checkOK: true}
+	s := newServiceForConfirm(token, &fakeIndividualSigningRepo{}, &fakeCLAService{}, &fakeLinkRepoForConfirm{})
+
+	if err := s.CheckCLAConfirmToken("t"); err != nil {
+		t.Fatalf("CheckCLAConfirmToken: unexpected error %v", err)
+	}
+}
+
+func TestCheckCLAConfirmTokenInvalid(t *testing.T) {
+	token := &fakeCLAConfirmToken{checkOK: false}
+	s := newServiceForConfirm(token, &fakeIndividualSigningRepo{}, &fakeCLAService{}, &fakeLinkRepoForConfirm{})
+
+	err := s.CheckCLAConfirmToken("t")
+	if err == nil {
+		t.Fatal("CheckCLAConfirmToken: expected invalid error, got nil")
+	}
+	if !domain.IsErrorOf(err, domain.ErrorCodeCLAConfirmTokenInvalid) {
+		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCLAConfirmTokenInvalid, err)
+	}
+}
+
+func TestCheckCLAConfirmTokenRepoError(t *testing.T) {
+	token := &fakeCLAConfirmToken{checkErr: errors.New("redis down")}
+	s := newServiceForConfirm(token, &fakeIndividualSigningRepo{}, &fakeCLAService{}, &fakeLinkRepoForConfirm{})
+
+	if err := s.CheckCLAConfirmToken("t"); err == nil {
+		t.Fatal("CheckCLAConfirmToken: should propagate repo error")
 	}
 }
 

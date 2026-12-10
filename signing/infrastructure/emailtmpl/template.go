@@ -260,7 +260,6 @@ type CLAUpdatedIndividual struct {
 	GracePeriodDays  int
 	SignCLAURL       string
 	ProjectURL       string
-	ConfirmURL       string
 	ConfirmValidDays int
 }
 

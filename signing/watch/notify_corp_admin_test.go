@@ -390,10 +390,15 @@ func (f *fakeCLAConfirmTokenRepo) Consume(token string) (repository.CLAConfirmTo
 	return repository.CLAConfirmTokenPayload{}, nil
 }
 
+func (f *fakeCLAConfirmTokenRepo) Check(token string) (bool, error) {
+	return f.token != "", nil
+}
+
 func newIndividualEmailCase() (*notifyAdminWatchImpl, *repository.LinkCLA, *domain.IndividualSigning, *domain.CLA) {
 	impl := newTestImpl()
 	impl.claPlatformURL = testPlatformURL
 	impl.config.SendEmailInterval = 0
+	impl.config.CLAConfirmTokenExpiry = 604800
 
 	link := &repository.LinkCLA{
 		Id:  "link1",
@@ -434,9 +439,9 @@ func TestHandleSendIndividualEmailWithConfirmToken(t *testing.T) {
 		t.Fatalf("expected one email, got %d", fw.sendCount)
 	}
 
-	wantConfirm := "/confirm-cla/link1?t=testtoken"
-	if !strings.Contains(fw.content, wantConfirm) {
-		t.Fatalf("email content should contain confirm url %q, content:\n%s", wantConfirm, fw.content)
+	wantTokenParam := "/sign-cla/link1/individual-update?email=alice@example.com&t=testtoken"
+	if !strings.Contains(fw.content, wantTokenParam) {
+		t.Fatalf("email content should contain sign url with token %q, content:\n%s", wantTokenParam, fw.content)
 	}
 	if !strings.Contains(fw.content, "one-time use") {
 		t.Fatalf("email content should mention one-time use, content:\n%s", fw.content)
@@ -466,8 +471,8 @@ func TestHandleSendIndividualEmailTokenGenFailed(t *testing.T) {
 	if fw.sendCount != 1 {
 		t.Fatalf("email must still be sent when token generation fails, got %d", fw.sendCount)
 	}
-	if strings.Contains(fw.content, "confirm-cla") {
-		t.Fatalf("degraded email should not contain the confirm url, content:\n%s", fw.content)
+	if strings.Contains(fw.content, "&t=") {
+		t.Fatalf("degraded email should not carry a token param, content:\n%s", fw.content)
 	}
 	if !strings.Contains(fw.content, "/sign-cla/link1/individual-update?email=alice@example.com") {
 		t.Fatalf("degraded email must contain the verification-code url, content:\n%s", fw.content)
@@ -475,28 +480,28 @@ func TestHandleSendIndividualEmailTokenGenFailed(t *testing.T) {
 }
 
 // TestGenCLAConfirmURL 校验令牌生成入参（link_id/email/new_cla_id/ttl）与链接拼装。
-func TestGenCLAConfirmURLLink(t *testing.T) {
+func TestGenCLAConfirmTokenLink(t *testing.T) {
 	impl, link, is, latestCLA := newIndividualEmailCase()
 	impl.config.CLAConfirmTokenExpiry = 604800
 	impl.claConfirmToken = &fakeCLAConfirmTokenRepo{token: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
 
-	url, days := impl.genCLAConfirmURL(link, is, latestCLA)
+	token, days := impl.genCLAConfirmToken(link, is, latestCLA)
 
-	if url != "http://cla.example.com/confirm-cla/link1?t=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
-		t.Fatalf("unexpected confirm url: %s", url)
+	if token != "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
+		t.Fatalf("unexpected confirm token: %s", token)
 	}
 	if days != 7 {
 		t.Fatalf("valid days = %d, want 7", days)
 	}
 }
 
-func TestGenCLAConfirmURLTokenParams(t *testing.T) {
+func TestGenCLAConfirmTokenParams(t *testing.T) {
 	impl, link, is, latestCLA := newIndividualEmailCase()
 	impl.config.CLAConfirmTokenExpiry = 604800
 	fake := &fakeCLAConfirmTokenRepo{token: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
 	impl.claConfirmToken = fake
 
-	impl.genCLAConfirmURL(link, is, latestCLA)
+	impl.genCLAConfirmToken(link, is, latestCLA)
 
 	if len(fake.addedLinkIds) != 1 || fake.addedLinkIds[0] != "link1" {
 		t.Fatalf("unexpected link ids: %v", fake.addedLinkIds)
@@ -513,12 +518,12 @@ func TestGenCLAConfirmURLTokenParams(t *testing.T) {
 }
 
 // TestGenCLAConfirmURLNilRepo 未注入令牌仓储（nil）时应降级为空链接，不 panic。
-func TestGenCLAConfirmURLNilRepo(t *testing.T) {
+func TestGenCLAConfirmTokenNilRepo(t *testing.T) {
 	impl, link, is, latestCLA := newIndividualEmailCase()
 	impl.claConfirmToken = nil
 
-	url, days := impl.genCLAConfirmURL(link, is, latestCLA)
-	if url != "" || days != 0 {
-		t.Fatalf("nil repo should degrade to empty url, got (%q, %d)", url, days)
+	token, days := impl.genCLAConfirmToken(link, is, latestCLA)
+	if token != "" || days != 0 {
+		t.Fatalf("nil repo should degrade to empty token, got (%q, %d)", token, days)
 	}
 }

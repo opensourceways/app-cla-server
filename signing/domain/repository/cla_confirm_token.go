@@ -17,4 +17,7 @@ type CLAConfirmTokenPayload struct {
 type CLAConfirmToken interface {
 	Add(linkId, email, newClaId string, ttl time.Duration) (token string, err error)
 	Consume(token string) (CLAConfirmTokenPayload, error)
+	// Check reports whether the token is currently valid without consuming
+	// it, so clients can probe validity before asking the user to act.
+	Check(token string) (bool, error)
 }

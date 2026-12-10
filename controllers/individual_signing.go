@@ -124,6 +124,27 @@ func (ctl *IndividualSigningController) Agree() {
 	}
 }
 
+// @Title CheckConfirmToken
+// @Description check whether a one-time cla confirm token is still usable, without consuming it
+// @Tags IndividualSigning
+// @Accept json
+// @Param  token  path  string  true  "one-time cla confirm token"
+// @Success 200 {object} controllers.respData
+// @Failure 400 invalid_cla_confirm_token:  the confirm link is invalid, expired or already used
+// @Failure 500 system_error:               system error
+// @router /cla-confirm/:token [get]
+func (ctl *IndividualSigningController) CheckConfirmToken() {
+	action := "check individual cla confirm token"
+	token := ctl.GetString(":token")
+
+	if merr := models.CheckIndividualCLAConfirmToken(token); merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	ctl.sendSuccessResp(action, "valid")
+}
+
 // @Title ConfirmByToken
 // @Description confirm the individual cla update with a one-time token from the notification email, no verification code needed
 // @Tags IndividualSigning

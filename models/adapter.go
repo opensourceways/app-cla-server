@@ -188,6 +188,10 @@ func ConfirmIndividualCLAByToken(token string) (CLAConfirmResult, IModelError) {
 	return individualSigningAdapterInstance.ConfirmByToken(token)
 }
 
+func CheckIndividualCLAConfirmToken(token string) IModelError {
+	return individualSigningAdapterInstance.CheckConfirmToken(token)
+}
+
 func FindDiffCLAFile(linkId, email string) (string, IModelError) {
 	return individualSigningAdapterInstance.FindDiffCLAFile(linkId, email)
 }

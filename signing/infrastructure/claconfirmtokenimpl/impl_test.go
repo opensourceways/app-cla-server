@@ -380,3 +380,55 @@ func TestAddErrors(t *testing.T) {
 }
 
 var _ = repository.CLAConfirmToken(&claConfirmTokenImpl{})
+
+func TestCheckValidTokenWithoutConsuming(t *testing.T) {
+	d := newFakeDAO()
+	impl := newImpl(d)
+
+	token, err := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
+	if err != nil {
+		t.Fatalf(msgAddFailed, err)
+	}
+
+	valid, err := impl.Check(token)
+	if err != nil || !valid {
+		t.Fatalf("Check should report valid, got valid=%v err=%v", valid, err)
+	}
+
+	// repeated checks must not consume the token
+	valid, err = impl.Check(token)
+	if err != nil || !valid {
+		t.Fatalf("second Check should still report valid, got valid=%v err=%v", valid, err)
+	}
+
+	if _, err := impl.Consume(token); err != nil {
+		t.Fatalf("token should still be consumable after checks: %v", err)
+	}
+}
+
+func TestCheckConsumedTokenIsInvalid(t *testing.T) {
+	d := newFakeDAO()
+	impl := newImpl(d)
+
+	token, _ := impl.Add(testLinkID, testEmail, testNewCLAID, time.Hour)
+	if _, err := impl.Consume(token); err != nil {
+		t.Fatalf("Consume failed: %v", err)
+	}
+
+	valid, err := impl.Check(token)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if valid {
+		t.Error("Check should report consumed token as invalid")
+	}
+}
+
+func TestCheckMalformedTokenIsInvalid(t *testing.T) {
+	impl := newImpl(newFakeDAO())
+
+	valid, err := impl.Check("not-a-token")
+	if err != nil || valid {
+		t.Fatalf("malformed token should be invalid, got valid=%v err=%v", valid, err)
+	}
+}

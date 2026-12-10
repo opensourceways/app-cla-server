@@ -41,6 +41,7 @@ const (
 	errNotSameCorp              = string(models.ErrNotSameCorp)
 	errCanNotFetchClientIP      = "can_not_fetch_client_ip"
 	errMissingPWRetrievalKey    = "missing_pw_retrieval_key"
+	errMissingCLAConfirmToken   = "missing_cla_confirm_token"
 	errInvalidPWRetrievalKey    = string(models.ErrInvalidPWRetrievalKey)
 	errTooManyRequest           = "too_many_request"
 	errNoOrg                    = "no_org"

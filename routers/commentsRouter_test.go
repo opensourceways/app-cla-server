@@ -14,8 +14,7 @@ func TestRouterRegistration(t *testing.T) {
 		method string
 		path   string
 	}{
-		{"post", "/cla-confirm/:token"},
-		{"get", "/cla-confirm/:token"},
+		{"post", "/cla-confirm/:link_id"},
 		{"post", "/:link_id/"},
 		{"put", "/:link_id/"},
 		{"post", "/:link_id/code"},

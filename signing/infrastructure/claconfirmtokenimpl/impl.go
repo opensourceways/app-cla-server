@@ -85,24 +85,6 @@ func (impl *claConfirmTokenImpl) Consume(token string) (repository.CLAConfirmTok
 	}, nil
 }
 
-// Check reports whether the token is valid without consuming it.
-func (impl *claConfirmTokenImpl) Check(token string) (bool, error) {
-	if !tokenPattern.MatchString(token) {
-		return false, nil
-	}
-
-	var payload claConfirmTokenDO
-	if err := impl.dao.Get(tokenKey(token), &payload); err != nil {
-		if impl.dao.IsDocNotExists(err) {
-			return false, nil
-		}
-
-		return false, err
-	}
-
-	return true, nil
-}
-
 func (impl *claConfirmTokenImpl) getTokenFromIndex(idxKey string) (string, error) {
 	var token string
 	if err := impl.dao.Get(idxKey, &token); err != nil {

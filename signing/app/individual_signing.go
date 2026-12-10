@@ -39,7 +39,6 @@ type IndividualSigningService interface {
 	Sign(cmd *CmdToSignIndividualCLA) error
 	AgreeNewCLA(cmd *CmdToSignIndividualCLA) error
 	ConfirmByToken(cmd *CmdToConfirmCLAByToken) (CLAConfirmResultDTO, error)
-	CheckCLAConfirmToken(token string) error
 	FindDiffCLAFile(cmd *CmdToFindSignedCLAInfo) (string, error)
 	Check(cmd *CmdToCheckSinging) (IndividualSignedDTO, error)
 }
@@ -118,6 +117,12 @@ func (s *individualSigningService) ConfirmByToken(cmd *CmdToConfirmCLAByToken) (
 		return CLAConfirmResultDTO{}, toCLAConfirmTokenInvalid(err)
 	}
 
+	// the token is bound to its link: a mismatched path link id means the
+	// token does not belong to this community
+	if payload.LinkId != cmd.LinkId {
+		return CLAConfirmResultDTO{}, domain.NewDomainError(domain.ErrorCodeCLAConfirmTokenInvalid)
+	}
+
 	email, err := dp.NewEmailAddr(payload.Email)
 	if err != nil {
 		return CLAConfirmResultDTO{}, domain.NewDomainError(domain.ErrorCodeCLAConfirmTokenInvalid)
@@ -146,22 +151,6 @@ func (s *individualSigningService) ConfirmByToken(cmd *CmdToConfirmCLAByToken) (
 	}
 
 	return s.genCLAConfirmResult(payload.LinkId, latestClaId, payload.Email), nil
-}
-
-// CheckCLAConfirmToken reports whether a one-time confirm token is still
-// usable, without consuming it. The frontend uses it to decide between the
-// one-click confirmation UI and the verification-code fallback.
-func (s *individualSigningService) CheckCLAConfirmToken(token string) error {
-	valid, err := s.claConfirmToken.Check(token)
-	if err != nil {
-		return err
-	}
-
-	if !valid {
-		return domain.NewDomainError(domain.ErrorCodeCLAConfirmTokenInvalid)
-	}
-
-	return nil
 }
 
 func (s *individualSigningService) genCLAConfirmResult(linkId, claId, email string) CLAConfirmResultDTO {

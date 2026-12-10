@@ -35,7 +35,8 @@ type CmdToCheckSinging struct {
 }
 
 type CmdToConfirmCLAByToken struct {
-	Token string
+	LinkId string
+	Token  string
 }
 
 type CLAConfirmResultDTO struct {

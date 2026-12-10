@@ -89,21 +89,10 @@ func (adapter *individualSigningAdatper) Agree(linkId string, opt *models.Indivi
 	return nil
 }
 
-// CheckConfirmToken reports whether a one-time confirm token is still
-// usable without consuming it, letting the frontend pick between the
-// one-click UI and the verification-code fallback.
-func (adapter *individualSigningAdatper) CheckConfirmToken(token string) models.IModelError {
-	if err := adapter.s.CheckCLAConfirmToken(token); err != nil {
-		return toModelError(err)
-	}
-
-	return nil
-}
-
 // ConfirmByToken confirms the individual CLA change with a one-time token
 // from the notification email, without any verification code.
-func (adapter *individualSigningAdatper) ConfirmByToken(token string) (models.CLAConfirmResult, models.IModelError) {
-	v, err := adapter.s.ConfirmByToken(&app.CmdToConfirmCLAByToken{Token: token})
+func (adapter *individualSigningAdatper) ConfirmByToken(linkId, token string) (models.CLAConfirmResult, models.IModelError) {
+	v, err := adapter.s.ConfirmByToken(&app.CmdToConfirmCLAByToken{LinkId: linkId, Token: token})
 	if err != nil {
 		return models.CLAConfirmResult{}, toModelError(err)
 	}

@@ -20,10 +20,8 @@ const testAliceEmail = "alice@example.com"
 type fakeCLAConfirmToken struct {
 	repository.CLAConfirmToken
 
-	payload  repository.CLAConfirmTokenPayload
-	err      error
-	checkOK  bool
-	checkErr error
+	payload repository.CLAConfirmTokenPayload
+	err     error
 }
 
 func (f *fakeCLAConfirmToken) Consume(token string) (repository.CLAConfirmTokenPayload, error) {
@@ -32,14 +30,6 @@ func (f *fakeCLAConfirmToken) Consume(token string) (repository.CLAConfirmTokenP
 	}
 
 	return f.payload, nil
-}
-
-func (f *fakeCLAConfirmToken) Check(token string) (bool, error) {
-	if f.checkErr != nil {
-		return false, f.checkErr
-	}
-
-	return f.checkOK, nil
 }
 
 type fakeIndividualSigningRepo struct {
@@ -138,7 +128,7 @@ func TestConfirmByTokenSuccess(t *testing.T) {
 	cla := &fakeCLAService{claId: "9"}
 	linkRepo := &fakeLinkRepoForConfirm{link: domain.Link{Id: "link1", Org: domain.OrgInfo{Alias: "openeuler"}}}
 
-	_, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+	_, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"})
 	if err != nil {
 		t.Fatalf("ConfirmByToken failed: %v", err)
 	}
@@ -169,7 +159,7 @@ func TestConfirmByTokenSuccessResultDTO(t *testing.T) {
 	cla := &fakeCLAService{claId: "9"}
 	linkRepo := &fakeLinkRepoForConfirm{link: domain.Link{Id: "link1", Org: domain.OrgInfo{Alias: "openeuler"}}}
 
-	dto, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+	dto, err := newServiceForConfirm(token, repo, cla, linkRepo).ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"})
 	if err != nil {
 		t.Fatalf("ConfirmByToken failed: %v", err)
 	}
@@ -185,37 +175,6 @@ func TestConfirmByTokenSuccessResultDTO(t *testing.T) {
 	}
 	if dto.LinkId != "link1" || dto.ClaId != "9" {
 		t.Fatalf("audit context = %+v", dto)
-	}
-}
-
-func TestCheckCLAConfirmTokenValid(t *testing.T) {
-	token := &fakeCLAConfirmToken{checkOK: true}
-	s := newServiceForConfirm(token, &fakeIndividualSigningRepo{}, &fakeCLAService{}, &fakeLinkRepoForConfirm{})
-
-	if err := s.CheckCLAConfirmToken("t"); err != nil {
-		t.Fatalf("CheckCLAConfirmToken: unexpected error %v", err)
-	}
-}
-
-func TestCheckCLAConfirmTokenInvalid(t *testing.T) {
-	token := &fakeCLAConfirmToken{checkOK: false}
-	s := newServiceForConfirm(token, &fakeIndividualSigningRepo{}, &fakeCLAService{}, &fakeLinkRepoForConfirm{})
-
-	err := s.CheckCLAConfirmToken("t")
-	if err == nil {
-		t.Fatal("CheckCLAConfirmToken: expected invalid error, got nil")
-	}
-	if !domain.IsErrorOf(err, domain.ErrorCodeCLAConfirmTokenInvalid) {
-		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCLAConfirmTokenInvalid, err)
-	}
-}
-
-func TestCheckCLAConfirmTokenRepoError(t *testing.T) {
-	token := &fakeCLAConfirmToken{checkErr: errors.New("redis down")}
-	s := newServiceForConfirm(token, &fakeIndividualSigningRepo{}, &fakeCLAService{}, &fakeLinkRepoForConfirm{})
-
-	if err := s.CheckCLAConfirmToken("t"); err == nil {
-		t.Fatal("CheckCLAConfirmToken: should propagate repo error")
 	}
 }
 
@@ -242,7 +201,7 @@ func TestConfirmByTokenInvalidTokenVariants(t *testing.T) {
 			repo := &fakeIndividualSigningRepo{findErr: commonRepo.NewErrorResourceNotFound(errors.New("no record"))}
 			s := newServiceForConfirm(c.token, repo, &fakeCLAService{claId: "9"}, &fakeLinkRepoForConfirm{})
 
-			_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+			_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"})
 			if !domain.IsErrorOf(err, domain.ErrorCodeCLAConfirmTokenInvalid) {
 				t.Fatalf("err = %v, want cla_confirm_token_invalid", err)
 			}
@@ -266,7 +225,7 @@ func TestConfirmByTokenRepoErrorPassesThrough(t *testing.T) {
 		&fakeLinkRepoForConfirm{},
 	)
 
-	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"}); !errors.Is(err, dbErr) {
+	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"}); !errors.Is(err, dbErr) {
 		t.Fatalf("err = %v, want the raw db error", err)
 	}
 }
@@ -281,7 +240,7 @@ func TestConfirmByTokenRedisErrorPassesThrough(t *testing.T) {
 		&fakeLinkRepoForConfirm{},
 	)
 
-	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"}); !errors.Is(err, redisErr) {
+	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"}); !errors.Is(err, redisErr) {
 		t.Fatalf("err = %v, want the raw redis error", err)
 	}
 }
@@ -296,7 +255,7 @@ func TestConfirmByTokenCLANotExists(t *testing.T) {
 		&fakeLinkRepoForConfirm{},
 	)
 
-	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"})
 	if !domain.IsErrorOf(err, domain.ErrorCodeCLANotExists) {
 		t.Fatalf("err = %v, want cla_not_exists", err)
 	}
@@ -312,7 +271,7 @@ func TestConfirmByTokenAlreadyLatest(t *testing.T) {
 		&fakeLinkRepoForConfirm{},
 	)
 
-	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"})
 	if !domain.IsErrorOf(err, domain.ErrorCodeIndividualSigningCLAIsLatest) {
 		t.Fatalf("err = %v, want individual_signing_cla_is_latest", err)
 	}
@@ -331,7 +290,7 @@ func TestConfirmByTokenSaveError(t *testing.T) {
 		&fakeLinkRepoForConfirm{},
 	)
 
-	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"}); !errors.Is(err, saveErr) {
+	if _, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"}); !errors.Is(err, saveErr) {
 		t.Fatalf("err = %v, want the save error", err)
 	}
 }
@@ -346,7 +305,7 @@ func TestConfirmByTokenSuccessWithoutOrgAlias(t *testing.T) {
 		&fakeLinkRepoForConfirm{findErr: errors.New("link not found")}, // degraded: no org alias
 	)
 
-	dto, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{Token: "t"})
+	dto, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "link1", Token: "t"})
 	if err != nil {
 		t.Fatalf("ConfirmByToken should still succeed, got: %v", err)
 	}
@@ -388,5 +347,28 @@ func TestToCLAConfirmTokenInvalid(t *testing.T) {
 	err := toCLAConfirmTokenInvalid(commonRepo.NewErrorResourceNotFound(errors.New("gone")))
 	if !domain.IsErrorOf(err, domain.ErrorCodeCLAConfirmTokenInvalid) {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestConfirmByTokenLinkIdMismatch(t *testing.T) {
+	token := &fakeCLAConfirmToken{
+		payload: repository.CLAConfirmTokenPayload{
+			LinkId:   "link1",
+			Email:    testAliceEmail,
+			NewCLAId: "8",
+		},
+	}
+	repo := &fakeIndividualSigningRepo{sign: signedIndividual("7")}
+	s := newServiceForConfirm(token, repo, &fakeCLAService{claId: "9"}, &fakeLinkRepoForConfirm{})
+
+	_, err := s.ConfirmByToken(&CmdToConfirmCLAByToken{LinkId: "other-link", Token: "t"})
+	if err == nil {
+		t.Fatal("link id mismatch should fail the confirmation")
+	}
+	if !domain.IsErrorOf(err, domain.ErrorCodeCLAConfirmTokenInvalid) {
+		t.Errorf("expected error code %q, got %v", domain.ErrorCodeCLAConfirmTokenInvalid, err)
+	}
+	if repo.saveCalled {
+		t.Error("SaveNewCLA should not be called on link id mismatch")
 	}
 }

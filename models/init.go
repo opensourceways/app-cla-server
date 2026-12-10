@@ -57,8 +57,7 @@ type individualSigningAdapter interface {
 	Verify(linkId, email string) (string, IModelError)
 	Sign(linkId string, opt *IndividualSigning, claFields []CLAField) IModelError
 	Agree(linkId string, opt *IndividualSigning) IModelError
-	ConfirmByToken(token string) (CLAConfirmResult, IModelError)
-	CheckConfirmToken(token string) IModelError
+	ConfirmByToken(linkId, token string) (CLAConfirmResult, IModelError)
 	FindDiffCLAFile(linkId, email string) (string, IModelError)
 	Check(linkId string, email string) (IndividualSigned, IModelError)
 }

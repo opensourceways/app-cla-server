@@ -15,6 +15,7 @@ import (
 const (
 	headerToken                    = "Token"
 	headerPasswordRetrievalKey     = "Password-Retrieval-Key"
+	headerCLAConfirmToken          = "CLA-Confirm-Token"
 	apiAccessController            = "access_controller"
 	fileNameOfUploadingOrgSignatue = "org_signature_file"
 )

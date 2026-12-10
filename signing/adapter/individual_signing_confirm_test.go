@@ -14,7 +14,6 @@ type fakeIndividualSigningService struct {
 
 	confirmResult app.CLAConfirmResultDTO
 	confirmErr    error
-	checkErr      error
 	gotToken      string
 }
 
@@ -28,38 +27,6 @@ func (f *fakeIndividualSigningService) ConfirmByToken(cmd *app.CmdToConfirmCLABy
 	return f.confirmResult, nil
 }
 
-func (f *fakeIndividualSigningService) CheckCLAConfirmToken(token string) error {
-	f.gotToken = token
-	return f.checkErr
-}
-
-func TestAdapterCheckConfirmTokenValid(t *testing.T) {
-	svc := &fakeIndividualSigningService{}
-	adapter := &individualSigningAdatper{s: svc}
-
-	if merr := adapter.CheckConfirmToken("tok"); merr != nil {
-		t.Fatalf("CheckConfirmToken: unexpected error %v", merr)
-	}
-	if svc.gotToken != "tok" {
-		t.Errorf("service should receive the token, got %q", svc.gotToken)
-	}
-}
-
-func TestAdapterCheckConfirmTokenInvalid(t *testing.T) {
-	svc := &fakeIndividualSigningService{
-		checkErr: domain.NewDomainError(domain.ErrorCodeCLAConfirmTokenInvalid),
-	}
-	adapter := &individualSigningAdatper{s: svc}
-
-	merr := adapter.CheckConfirmToken("tok")
-	if merr == nil {
-		t.Fatal("CheckConfirmToken: expected error, got nil")
-	}
-	if !merr.IsErrorOf(models.ErrCLAConfirmTokenInvalid) {
-		t.Errorf("expected %q, got %q", models.ErrCLAConfirmTokenInvalid, merr.ErrCode())
-	}
-}
-
 func TestAdapterConfirmByTokenSuccess(t *testing.T) {
 	s := &fakeIndividualSigningService{
 		confirmResult: app.CLAConfirmResultDTO{
@@ -71,7 +38,7 @@ func TestAdapterConfirmByTokenSuccess(t *testing.T) {
 		},
 	}
 
-	v, merr := NewIndividualSigningAdapter(s).ConfirmByToken("tok")
+	v, merr := NewIndividualSigningAdapter(s).ConfirmByToken("link1", "tok")
 	if merr != nil {
 		t.Fatalf("unexpected model error: %v", merr)
 	}
@@ -114,7 +81,7 @@ func TestAdapterConfirmByTokenErrorMapping(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := &fakeIndividualSigningService{confirmErr: c.err}
 
-			_, merr := NewIndividualSigningAdapter(s).ConfirmByToken("tok")
+			_, merr := NewIndividualSigningAdapter(s).ConfirmByToken("link1", "tok")
 			if merr == nil {
 				t.Fatal("expected a model error")
 			}

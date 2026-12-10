@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"fmt"
 	"github.com/beego/beego/v2/core/logs"
 
 	"github.com/opensourceways/app-cla-server/models"
@@ -124,42 +125,32 @@ func (ctl *IndividualSigningController) Agree() {
 	}
 }
 
-// @Title CheckConfirmToken
-// @Description check whether a one-time cla confirm token is still usable, without consuming it
-// @Tags IndividualSigning
-// @Accept json
-// @Param  token  path  string  true  "one-time cla confirm token"
-// @Success 200 {object} controllers.respData
-// @Failure 400 invalid_cla_confirm_token:  the confirm link is invalid, expired or already used
-// @Failure 500 system_error:               system error
-// @router /cla-confirm/:token [get]
-func (ctl *IndividualSigningController) CheckConfirmToken() {
-	action := "check individual cla confirm token"
-	token := ctl.GetString(":token")
-
-	if merr := models.CheckIndividualCLAConfirmToken(token); merr != nil {
-		ctl.sendModelErrorAsResp(merr, action)
-		return
-	}
-
-	ctl.sendSuccessResp(action, "valid")
-}
-
 // @Title ConfirmByToken
 // @Description confirm the individual cla update with a one-time token from the notification email, no verification code needed
 // @Tags IndividualSigning
 // @Accept json
-// @Param  token  path  string  true  "one-time cla confirm token"
+// @Param  link_id  path  string  true  "link id"
+// @Param  token    header  string  true  "one-time cla confirm token from the email link"
 // @Success 200 {object} controllers.respData
-// @Failure 400 invalid_cla_confirm_token:  the confirm link is invalid, expired or already used
+// @Failure 400 missing_cla_confirm_token:  the confirm token is missing in header
+// @Failure 400 invalid_cla_confirm_token:  the confirm token is invalid, expired or already used
 // @Failure 400 cla_is_latest:              the cla change has already been confirmed
 // @Failure 500 system_error:               system error
-// @router /cla-confirm/:token [post]
+// @router /cla-confirm/:link_id [post]
 func (ctl *IndividualSigningController) ConfirmByToken() {
 	action := "confirm individual cla by token"
-	token := ctl.GetString(":token")
+	linkId := ctl.GetString(":link_id")
 
-	v, merr := models.ConfirmIndividualCLAByToken(token)
+	token := ctl.apiReqHeader(headerCLAConfirmToken)
+	if token == "" {
+		ctl.sendFailedResponse(
+			400, errMissingCLAConfirmToken,
+			fmt.Errorf("missing cla confirm token"), action,
+		)
+		return
+	}
+
+	v, merr := models.ConfirmIndividualCLAByToken(linkId, token)
 	if merr != nil {
 		// [audit] 记录一键确认失败（token 无效/过期/已用），只打 token 前缀用于与生成日志关联。
 		logs.Info("[audit] cla_confirm_by_token: result=failed, token_prefix=%s, ip=%s",

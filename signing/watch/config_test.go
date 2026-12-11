@@ -109,6 +109,9 @@ func TestNotifyAdminConfigSetDefault(t *testing.T) {
 	if cfg.NotifyIndividualRemindDays != 90 {
 		t.Errorf("NotifyIndividualRemindDays: got %d, want 90", cfg.NotifyIndividualRemindDays)
 	}
+	if cfg.CLAConfirmTokenExpiry != 604800 {
+		t.Errorf("CLAConfirmTokenExpiry: got %d, want 604800 (7 days)", cfg.CLAConfirmTokenExpiry)
+	}
 }
 
 func TestNotifyAdminConfigSetDefaultPreserves(t *testing.T) {
@@ -117,6 +120,7 @@ func TestNotifyAdminConfigSetDefaultPreserves(t *testing.T) {
 		NotifyCorpAdminInterval:    600,
 		NotifyIndividualInterval:   43200,
 		NotifyIndividualRemindDays: 45,
+		CLAConfirmTokenExpiry:      300,
 	}
 	cfg.SetDefault()
 
@@ -131,6 +135,16 @@ func TestNotifyAdminConfigSetDefaultPreserves(t *testing.T) {
 	}
 	if cfg.NotifyIndividualRemindDays != 45 {
 		t.Errorf("NotifyIndividualRemindDays should be preserved: got %d, want 45", cfg.NotifyIndividualRemindDays)
+	}
+	if cfg.CLAConfirmTokenExpiry != 300 {
+		t.Errorf("CLAConfirmTokenExpiry should be preserved: got %d, want 300", cfg.CLAConfirmTokenExpiry)
+	}
+}
+
+func TestNotifyAdminConfigGenCLAConfirmTokenExpiry(t *testing.T) {
+	cfg := NotifyAdminConfig{CLAConfirmTokenExpiry: 300}
+	if d := cfg.genCLAConfirmTokenExpiry(); d != 300*time.Second {
+		t.Errorf("genCLAConfirmTokenExpiry: got %v, want 300s", d)
 	}
 }
 

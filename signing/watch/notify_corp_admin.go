@@ -2,6 +2,7 @@ package watch
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"sync"
 	"time"
@@ -18,12 +19,13 @@ import (
 
 var notifyAdminWatchInstance *notifyAdminWatchImpl
 
-func NotifyAdminWatchStart(cfg *NotifyAdminConfig, lk repoLink, corp corpSigningRepo, individual individualSigningRepo, claPlatformURL string, defaultGracePeriodDays int) {
+func NotifyAdminWatchStart(cfg *NotifyAdminConfig, lk repoLink, corp corpSigningRepo, individual individualSigningRepo, claConfirmToken repository.CLAConfirmToken, claPlatformURL string, defaultGracePeriodDays int) {
 	notifyAdminWatchInstance = &notifyAdminWatchImpl{
 		config:                 cfg,
 		link:                   lk,
 		corpSigningRepo:        corp,
 		individualRepo:         individual,
+		claConfirmToken:        claConfirmToken,
 		claPlatformURL:         claPlatformURL,
 		defaultGracePeriodDays: defaultGracePeriodDays,
 		stop:                   make(chan struct{}),
@@ -74,6 +76,7 @@ type notifyAdminWatchImpl struct {
 	link            repoLink
 	corpSigningRepo corpSigningRepo
 	individualRepo  individualSigningRepo
+	claConfirmToken repository.CLAConfirmToken
 	claPlatformURL  string
 
 	defaultGracePeriodDays int
@@ -440,18 +443,27 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 	}
 	updateDate := time.Unix(claUpdatedAt, 0).Format("2006-01-02")
 
+	// 生成一次性确认令牌；失败时降级为仅含验证码链接的邮件
+	confirmToken, validDays := impl.genCLAConfirmToken(link, is, latestCLA)
+
 	// 构造个人签署 URL：从 claPlatformURL 提取 scheme+host，避免 /sign/sign-cla 双前缀
-	// 最终格式：https://clasign.osinfra.cn/sign-cla/{linkId}/individual-update?email=xxx
+	// 最终格式：https://clasign.osinfra.cn/sign-cla/{linkId}/individual-update?email=xxx[&t=token]
+	// 令牌挂在签署页链接上：前端确认时经 CLA-Confirm-Token 请求头提交，
+	// 失效则同页回退验证码确认。
 	signURL := fmt.Sprintf("%s/sign-cla/%s/individual-update?email=%s",
 		impl.rootURL(), link.Id, is.Rep.EmailAddr.EmailAddr())
+	if confirmToken != "" {
+		signURL += "&t=" + confirmToken
+	}
 
 	builder := emailtmpl.CLAUpdatedIndividual{
-		Name:            name,
-		Org:             link.Org.Alias,
-		UpdateDate:      updateDate,
-		GracePeriodDays: link.GetEffectiveGracePeriodDays(impl.defaultGracePeriodDays),
-		SignCLAURL:      signURL,
-		ProjectURL:      link.Org.ProjectURL,
+		Name:             name,
+		Org:              link.Org.Alias,
+		UpdateDate:       updateDate,
+		GracePeriodDays:  link.GetEffectiveGracePeriodDays(impl.defaultGracePeriodDays),
+		SignCLAURL:       signURL,
+		ProjectURL:       link.Org.ProjectURL,
+		ConfirmValidDays: validDays,
 	}
 	emailMsg, err := builder.GenEmailMsg()
 	if err != nil {
@@ -483,6 +495,41 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 	time.Sleep(impl.config.genSendEmailInterval())
 
 	return nil
+}
+
+// genCLAConfirmToken generates a one-time confirm token for the
+// notification email together with its validity in days. On failure it
+// logs the error and degrades gracefully (empty token), so the email is
+// still sent with the verification-code link only.
+func (impl *notifyAdminWatchImpl) genCLAConfirmToken(
+	link *repository.LinkCLA, is *domain.IndividualSigning, latestCLA *domain.CLA,
+) (string, int) {
+	if impl.claConfirmToken == nil {
+		return "", 0
+	}
+
+	ttl := impl.config.genCLAConfirmTokenExpiry()
+	token, err := impl.claConfirmToken.Add(
+		link.Id, is.Rep.EmailAddr.EmailAddr(), latestCLA.Id, ttl,
+	)
+	if err != nil {
+		log.Error("generate cla confirm token failed, degrade to verification-code email: ",
+			link.Id, util.MaskEmail(is.Rep.EmailAddr.EmailAddr()), err)
+
+		return "", 0
+	}
+
+	log.Info("[audit] cla_confirm_token_gen",
+		"link_id", link.Id,
+		"org", link.Org.Alias,
+		"recipient", util.MaskEmail(is.Rep.EmailAddr.EmailAddr()),
+		"token_prefix", token[:8],
+		"new_cla_id", latestCLA.Id,
+	)
+
+	// ceil so a sub-day ttl still reads as "1 day" instead of 0, which
+	// would wrongly disable the one-click wording in the email template
+	return token, int(math.Ceil(ttl.Hours() / 24))
 }
 
 // rootURL 从 claPlatformURL 中提取 scheme+host（去掉路径前缀），

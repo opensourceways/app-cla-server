@@ -3,6 +3,7 @@ package watch
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,11 @@ import (
 	"github.com/opensourceways/obs-sdk/go/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+)
+
+const (
+	testPlatformURL     = "http://cla.example.com/sign/"
+	msgUnexpectedErrFmt = "unexpected error: %v"
 )
 
 func newTestImpl() *notifyAdminWatchImpl {
@@ -126,6 +132,7 @@ type fakeEmailWorker struct {
 	platform  string
 	to        []string
 	subject   string
+	content   string
 }
 
 func (f *fakeEmailWorker) SendSimpleMessage(platform string, msg *worker.EmailMessage) {
@@ -134,6 +141,7 @@ func (f *fakeEmailWorker) SendSimpleMessage(platform string, msg *worker.EmailMe
 	if msg != nil {
 		f.to = msg.To
 		f.subject = msg.Subject
+		f.content = msg.Content.String()
 	}
 }
 
@@ -171,7 +179,7 @@ func TestHandleSendEmailAuditLogCorp(t *testing.T) {
 	}
 
 	if err := impl.handleSendEmail(link, corp); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf(msgUnexpectedErrFmt, err)
 	}
 	if fw.sendCount != 1 {
 		t.Fatalf("expected SendSimpleMessage called once, got %d", fw.sendCount)
@@ -192,7 +200,7 @@ func TestHandleSendIndividualEmailAuditLogIndividual(t *testing.T) {
 	defer restore()
 
 	impl := newTestImpl()
-	impl.claPlatformURL = "http://cla.example.com/sign/"
+	impl.claPlatformURL = testPlatformURL
 
 	link := &repository.LinkCLA{
 		Id:  "link1",
@@ -213,7 +221,7 @@ func TestHandleSendIndividualEmailAuditLogIndividual(t *testing.T) {
 	latestCLA := &domain.CLA{Id: "new-cla-id", UpdatedAt: time.Now().Unix()}
 
 	if err := impl.handleSendIndividualEmail(link, is, latestCLA); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf(msgUnexpectedErrFmt, err)
 	}
 	if fw.sendCount != 1 {
 		t.Fatalf("expected SendSimpleMessage called once, got %d", fw.sendCount)
@@ -324,7 +332,7 @@ func TestAuditLogMsgClaNotifyEmailIndividual(t *testing.T) {
 	defer restore()
 
 	impl := newTestImpl()
-	impl.claPlatformURL = "http://cla.example.com/sign/"
+	impl.claPlatformURL = testPlatformURL
 
 	link := &repository.LinkCLA{
 		Id:  "link1",
@@ -353,4 +361,165 @@ func TestAuditLogMsgClaNotifyEmailIndividual(t *testing.T) {
 	assert.Equal(t, "info", e["level"])
 	assert.Equal(t, "individual", e["scene"])
 	assert.Equal(t, "link1", e["link_id"])
+}
+
+// fakeCLAConfirmTokenRepo 记录 Add 调用并返回可注入的结果。
+type fakeCLAConfirmTokenRepo struct {
+	addedLinkIds []string
+	addedEmails  []string
+	addedClaIds  []string
+	addedTTLs    []time.Duration
+	token        string
+	err          error
+}
+
+func (f *fakeCLAConfirmTokenRepo) Add(linkId, email, newClaId string, ttl time.Duration) (string, error) {
+	f.addedLinkIds = append(f.addedLinkIds, linkId)
+	f.addedEmails = append(f.addedEmails, email)
+	f.addedClaIds = append(f.addedClaIds, newClaId)
+	f.addedTTLs = append(f.addedTTLs, ttl)
+
+	if f.err != nil {
+		return "", f.err
+	}
+
+	return f.token, nil
+}
+
+func (f *fakeCLAConfirmTokenRepo) Consume(token string) (repository.CLAConfirmTokenPayload, error) {
+	return repository.CLAConfirmTokenPayload{}, nil
+}
+
+func newIndividualEmailCase() (*notifyAdminWatchImpl, *repository.LinkCLA, *domain.IndividualSigning, *domain.CLA) {
+	impl := newTestImpl()
+	impl.claPlatformURL = testPlatformURL
+	impl.config.SendEmailInterval = 0
+	impl.config.CLAConfirmTokenExpiry = 604800
+
+	link := &repository.LinkCLA{
+		Id:  "link1",
+		Org: domain.OrgInfo{Alias: "test-org", ProjectURL: "http://project.example.com"},
+		Email: domain.EmailInfo{
+			Addr:     dp.CreateEmailAddr("from@example.com"),
+			Platform: "plat1",
+		},
+	}
+	is := &domain.IndividualSigning{
+		Rep: domain.Representative{
+			Name:      dp.CreateName("alice"),
+			EmailAddr: dp.CreateEmailAddr("alice@example.com"),
+		},
+		Link:           domain.LinkInfo{CLAInfo: domain.CLAInfo{CLAId: "old-cla-id"}},
+		ClaNotifyCount: 3,
+	}
+	latestCLA := &domain.CLA{Id: "new-cla-id", UpdatedAt: time.Now().Unix()}
+
+	return impl, link, is, latestCLA
+}
+
+// TestHandleSendIndividualEmailWithConfirmToken 令牌生成成功时，邮件正文应包含
+// 一键确认链接（含 token 与有效期）与原验证码签署链接。
+func TestHandleSendIndividualEmailWithConfirmToken(t *testing.T) {
+	fw := &fakeEmailWorker{}
+	restore := worker.SetEmailWorker(fw)
+	defer restore()
+
+	impl, link, is, latestCLA := newIndividualEmailCase()
+	impl.claConfirmToken = &fakeCLAConfirmTokenRepo{token: "testtoken"}
+
+	if err := impl.handleSendIndividualEmail(link, is, latestCLA); err != nil {
+		t.Fatalf(msgUnexpectedErrFmt, err)
+	}
+
+	if fw.sendCount != 1 {
+		t.Fatalf("expected one email, got %d", fw.sendCount)
+	}
+
+	wantTokenParam := "/sign-cla/link1/individual-update?email=alice@example.com&t=testtoken"
+	if !strings.Contains(fw.content, wantTokenParam) {
+		t.Fatalf("email content should contain sign url with token %q, content:\n%s", wantTokenParam, fw.content)
+	}
+	if !strings.Contains(fw.content, "one-time use") {
+		t.Fatalf("email content should mention one-time use, content:\n%s", fw.content)
+	}
+	if !strings.Contains(fw.content, "/sign-cla/link1/individual-update?email=alice@example.com") {
+		t.Fatalf("email content should still contain the verification-code url, content:\n%s", fw.content)
+	}
+	if !strings.Contains(fw.content, "verification code") {
+		t.Fatalf("email content should mention the fallback, content:\n%s", fw.content)
+	}
+}
+
+// TestHandleSendIndividualEmailTokenGenFailed 令牌生成失败时降级：邮件仍发送，
+// 正文不含一键确认链接，只保留验证码签署链接。
+func TestHandleSendIndividualEmailTokenGenFailed(t *testing.T) {
+	fw := &fakeEmailWorker{}
+	restore := worker.SetEmailWorker(fw)
+	defer restore()
+
+	impl, link, is, latestCLA := newIndividualEmailCase()
+	impl.claConfirmToken = &fakeCLAConfirmTokenRepo{err: errors.New("redis down")}
+
+	if err := impl.handleSendIndividualEmail(link, is, latestCLA); err != nil {
+		t.Fatalf("degraded email sending should still succeed, got: %v", err)
+	}
+
+	if fw.sendCount != 1 {
+		t.Fatalf("email must still be sent when token generation fails, got %d", fw.sendCount)
+	}
+	if strings.Contains(fw.content, "&t=") {
+		t.Fatalf("degraded email should not carry a token param, content:\n%s", fw.content)
+	}
+	if !strings.Contains(fw.content, "/sign-cla/link1/individual-update?email=alice@example.com") {
+		t.Fatalf("degraded email must contain the verification-code url, content:\n%s", fw.content)
+	}
+}
+
+// TestGenCLAConfirmURL 校验令牌生成入参（link_id/email/new_cla_id/ttl）与链接拼装。
+func TestGenCLAConfirmTokenLink(t *testing.T) {
+	impl, link, is, latestCLA := newIndividualEmailCase()
+	impl.config.CLAConfirmTokenExpiry = 604800
+	impl.claConfirmToken = &fakeCLAConfirmTokenRepo{token: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
+
+	token, days := impl.genCLAConfirmToken(link, is, latestCLA)
+
+	if token != "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" {
+		t.Fatalf("unexpected confirm token: %s", token)
+	}
+	if days != 7 {
+		t.Fatalf("valid days = %d, want 7", days)
+	}
+}
+
+func TestGenCLAConfirmTokenParams(t *testing.T) {
+	impl, link, is, latestCLA := newIndividualEmailCase()
+	impl.config.CLAConfirmTokenExpiry = 604800
+	fake := &fakeCLAConfirmTokenRepo{token: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}
+	impl.claConfirmToken = fake
+
+	impl.genCLAConfirmToken(link, is, latestCLA)
+
+	if len(fake.addedLinkIds) != 1 || fake.addedLinkIds[0] != "link1" {
+		t.Fatalf("unexpected link ids: %v", fake.addedLinkIds)
+	}
+	if len(fake.addedEmails) != 1 || fake.addedEmails[0] != "alice@example.com" {
+		t.Fatalf("unexpected emails: %v", fake.addedEmails)
+	}
+	if len(fake.addedClaIds) != 1 || fake.addedClaIds[0] != "new-cla-id" {
+		t.Fatalf("unexpected cla ids: %v", fake.addedClaIds)
+	}
+	if len(fake.addedTTLs) != 1 || fake.addedTTLs[0] != 604800*time.Second {
+		t.Fatalf("unexpected ttls: %v", fake.addedTTLs)
+	}
+}
+
+// TestGenCLAConfirmURLNilRepo 未注入令牌仓储（nil）时应降级为空链接，不 panic。
+func TestGenCLAConfirmTokenNilRepo(t *testing.T) {
+	impl, link, is, latestCLA := newIndividualEmailCase()
+	impl.claConfirmToken = nil
+
+	token, days := impl.genCLAConfirmToken(link, is, latestCLA)
+	if token != "" || days != 0 {
+		t.Fatalf("nil repo should degrade to empty token, got (%q, %d)", token, days)
+	}
 }

@@ -64,6 +64,7 @@ const (
 	ErrNotAllowedCLAPDFSource  ModelErrCode = "not_allowed_cla_pdf_source"
 	ErrAutoApprovalUnchanged   ModelErrCode = "auto_approval_unchanged"
 	ErrAutoApprovalNoManager   ModelErrCode = "auto_approval_no_manager"
+	ErrCLAConfirmTokenInvalid  ModelErrCode = "invalid_cla_confirm_token"
 )
 
 const (

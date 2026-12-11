@@ -448,8 +448,8 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 
 	// 构造个人签署 URL：从 claPlatformURL 提取 scheme+host，避免 /sign/sign-cla 双前缀
 	// 最终格式：https://clasign.osinfra.cn/sign-cla/{linkId}/individual-update?email=xxx[&t=token]
-	// 令牌直接挂在签署页链接上：前端探测令牌有效性（GET /cla-confirm/:token），
-	// 有效则渲染一键确认，失效则回退验证码界面。
+	// 令牌挂在签署页链接上：前端确认时经 CLA-Confirm-Token 请求头提交，
+	// 失效则同页回退验证码确认。
 	signURL := fmt.Sprintf("%s/sign-cla/%s/individual-update?email=%s",
 		impl.rootURL(), link.Id, is.Rep.EmailAddr.EmailAddr())
 	if confirmToken != "" {

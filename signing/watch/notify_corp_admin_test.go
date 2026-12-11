@@ -390,10 +390,6 @@ func (f *fakeCLAConfirmTokenRepo) Consume(token string) (repository.CLAConfirmTo
 	return repository.CLAConfirmTokenPayload{}, nil
 }
 
-func (f *fakeCLAConfirmTokenRepo) Check(token string) (bool, error) {
-	return f.token != "", nil
-}
-
 func newIndividualEmailCase() (*notifyAdminWatchImpl, *repository.LinkCLA, *domain.IndividualSigning, *domain.CLA) {
 	impl := newTestImpl()
 	impl.claPlatformURL = testPlatformURL

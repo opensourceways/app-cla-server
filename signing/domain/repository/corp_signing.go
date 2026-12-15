@@ -40,6 +40,7 @@ type CorpSummary struct {
 type CorpSigning interface {
 	Update(cs *domain.CorpSigning) error
 	Add(*domain.CorpSigning) error
+	AddWithPDF(*domain.CorpSigning, []byte) error
 	AddForMigrate(*domain.CorpSigning) error
 	FindCorpSummary(linkId, domain string) ([]CorpSummary, error)
 	FindCorpManagers(linkId, domain string) ([]domain.Manager, error)
@@ -52,6 +53,7 @@ type CorpSigning interface {
 
 	FindByEmail(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error)
 	UpdateApplication(cs *domain.CorpSigning) error
+	UpdateApplicationWithPDF(cs *domain.CorpSigning, pdf []byte) error
 	FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error)
 
 	AddEmployee(*domain.CorpSigning, *domain.EmployeeSigning) error

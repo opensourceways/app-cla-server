@@ -34,6 +34,10 @@ func (m *mockCorpSigningService) Verify(cmd *app.CmdToCreateVerificationCode) (s
 
 func (m *mockCorpSigningService) Sign(cmd *app.CmdToSignCorpCLA) error { return nil }
 
+func (m *mockCorpSigningService) SignWithPDF(cmd *app.CmdToSignCorpCLA, pdf []byte) error {
+	return nil
+}
+
 func (m *mockCorpSigningService) Remove(userId, csId string) error { return nil }
 
 func (m *mockCorpSigningService) Get(userId, csId string, email dp.EmailAddr) (string, app.CorpSigningInfoDTO, error) {

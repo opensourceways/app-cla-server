@@ -39,6 +39,7 @@ func NewCorpSigningService(
 type CorpSigningService interface {
 	Verify(cmd *CmdToCreateVerificationCode) (string, error)
 	Sign(cmd *CmdToSignCorpCLA) error
+	SignWithPDF(cmd *CmdToSignCorpCLA, pdf []byte) error
 	Remove(userId, csId string) error
 	Get(userId, csId string, email dp.EmailAddr) (string, CorpSigningInfoDTO, error)
 	List(userId, linkId string) ([]CorpSigningDTO, error)
@@ -88,6 +89,77 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 	}
 
 	return s.overwriteExisting(&existing, cmd)
+}
+
+func (s *corpSigningService) SignWithPDF(cmd *CmdToSignCorpCLA, pdf []byte) error {
+	cmd1 := cmd.toCmd()
+	if err := s.vc.validate(&cmd1, cmd.VerificationCode); err != nil {
+		return err
+	}
+
+	existing, found, err := s.repo.FindByEmail(cmd.Link.Id, cmd.Rep.EmailAddr)
+	if err != nil {
+		return err
+	}
+
+	if !found {
+		return s.createSigningWithPDF(cmd, pdf)
+	}
+
+	if existing.IsApproved() {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+	}
+
+	return s.overwriteExistingWithPDF(&existing, cmd, pdf)
+}
+
+func (s *corpSigningService) createSigningWithPDF(cmd *CmdToSignCorpCLA, pdf []byte) error {
+	v := cmd.toCorpSigning()
+	if err := s.repo.AddWithPDF(&v, pdf); err != nil {
+		if commonRepo.IsErrorDuplicateCreating(err) {
+			return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (s *corpSigningService) overwriteExistingWithPDF(existing *domain.CorpSigning, cmd *CmdToSignCorpCLA, pdf []byte) error {
+	corpDomain := cmd.Rep.EmailAddr.Domain()
+	conflict, err := s.repo.FindByNameAndDomain(
+		cmd.Link.Id, cmd.CorpName.CorpName(), corpDomain, existing.Id,
+	)
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
+	}
+
+	oldCorpName := existing.Corp.Name.CorpName()
+
+	existing.OverwriteApplication(cmd.CorpName, cmd.Rep, cmd.AllSingingInfo, cmd.Link)
+
+	log.Info("[audit] corp_signing_overwrite_with_pdf",
+		"link_id", cmd.Link.Id,
+		"corp_signing_id", existing.Id,
+		"old_corp_name", oldCorpName,
+		"new_corp_name", cmd.CorpName.CorpName(),
+		"rep_email", util.MaskEmail(cmd.Rep.EmailAddr.EmailAddr()),
+	)
+
+	if err := s.repo.UpdateApplicationWithPDF(existing, pdf); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			if latest, e := s.repo.Find(existing.Id); e == nil && latest.IsApproved() {
+				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+			}
+		}
+		return err
+	}
+
+	s.notifyOverwriteToCommunityAdmin(existing, oldCorpName, cmd.CorpName.CorpName())
+	return nil
 }
 
 func (s *corpSigningService) createSigning(cmd *CmdToSignCorpCLA) error {

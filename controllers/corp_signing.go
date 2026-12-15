@@ -111,6 +111,68 @@ func (ctl *CorporationSigningController) Sign() {
 	ctl.sendSuccessResp(action, "successfully")
 }
 
+// @Title SignWithPDF
+// @Description sign corporation cla with an uploaded PDF file, skipping the email round-trip
+// @Tags CorpSigning
+// @Accept multipart/form-data
+// @Param  link_id  path  string                                 true  "link id"
+// @Param  data     formData  string                              true  "JSON string of CorporationSigningCreateOption"
+// @Param  pdf      formData  file                                true  "CLA agreement PDF file"
+// @Success 201 {object} controllers.respData
+// @Failure 400 error_parsing_api_body:     parse input paraemter failed
+// @Failure 400 error_reading_file:         pdf file is missing or read failed
+// @Failure 400 wrong_file_type:            uploaded file is not a pdf
+// @Failure 400 too_big_pdf:                pdf file exceeds size limit
+// @Failure 402 expired_verification_code:  the verification code is expired
+// @Failure 403 wrong_verification_code:    the verification code is wrong
+// @Failure 404 not_an_email:               the email inputed is wrong
+// @Failure 405 no_link:                    the link id is not exists
+// @Failure 406 unmatched_cla:              the cla hash is not equal to the one of backend server
+// @Failure 407 resigned:                   the signer has signed the cla
+// @Failure 409 corp_signing_already_approved: the corp signing has been approved
+// @Failure 500 system_error:               system error
+// @router /pdf/:link_id [post]
+func (ctl *CorporationSigningController) SignWithPDF() {
+	action := "sign corp CLA with pdf"
+	linkID := ctl.GetString(":link_id")
+
+	var info models.CorporationSigningCreateOption
+	if fr := ctl.fetchInputPayloadFromFormData(&info); fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	pdf, fr := ctl.readInputFile(
+		fileNameOfUploading, config.MaxSizeOfCorpCLAPDF, corpCLAFileType,
+	)
+	if fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	_, claInfo, merr := models.GetLinkCLA(linkID, info.CLAId)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	if err := models.SignCropCLAWithPDF(linkID, &info, claInfo.Fields, pdf); err != nil {
+		if err.IsErrorOf(models.ErrNoLinkOrResigned) {
+			ctl.sendFailedResponse(400, errResigned, err, action)
+		} else if err.IsErrorOf(models.ErrCorpSigningAlreadyApproved) {
+			ctl.sendFailedResponse(409, errCorpSigningAlreadyApproved, err, action)
+		} else {
+			ctl.sendModelErrorAsResp(err, action)
+		}
+
+		return
+	}
+
+	ctl.addOperationLog("", "corp signing submitted with pdf", 201)
+
+	ctl.sendSuccessResp(action, "successfully")
+}
+
 // @Title Delete
 // @Description delete corp signing
 // @Tags CorpSigning

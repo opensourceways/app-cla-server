@@ -69,6 +69,36 @@ func (impl *corpSigning) Add(v *domain.CorpSigning) error {
 	return err
 }
 
+func (impl *corpSigning) AddWithPDF(v *domain.CorpSigning, pdf []byte) error {
+	do := toCorpSigningDO(v)
+	doc, err := do.toDoc()
+	if err != nil {
+		return err
+	}
+	doc[fieldVersion] = 0
+	doc[fieldDeleted] = bson.A{}
+	doc[fieldManagers] = bson.A{}
+	doc[fieldEmployees] = bson.A{}
+	doc[fieldPDF] = pdf
+	doc[fieldHasPDF] = true
+
+	docFilter := linkIdFilter(v.Link.Id)
+	docFilter[mongodbCmdOr] = bson.A{
+		bson.M{childField(fieldRep, fieldEmail): v.Rep.EmailAddr.EmailAddr()},
+		bson.M{
+			childField(fieldCorp, fieldName):   v.Corp.Name.CorpName(),
+			childField(fieldCorp, fieldDomain): v.Corp.PrimaryEmailDomain,
+		},
+	}
+
+	id, err := impl.dao.InsertDocIfNotExists(docFilter, doc)
+	if err != nil && impl.dao.IsDocExists(err) {
+		err = commonRepo.NewErrorDuplicateCreating(err)
+	}
+	v.Id = id
+	return err
+}
+
 func (impl *corpSigning) AddForMigrate(v *domain.CorpSigning) error {
 	do := toCorpSigningDOForMigrate(v)
 	doc, err := do.toDoc()
@@ -557,6 +587,32 @@ func (impl *corpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 		fieldCorp:            toCorpDO(&cs.Corp),
 		fieldHasPDF:          cs.HasPDF,
 		fieldPDF:             nil,
+		fieldAllInfo:         cs.AllInfo,
+		fieldApprovalStatus:  cs.ApprovalStatus,
+		fieldRejectionReason: cs.RejectionReason,
+	}
+
+	if err = impl.dao.UpdateDoc(filter, updateDoc, cs.Version); err != nil && impl.dao.IsDocNotExists(err) {
+		err = commonRepo.NewErrorConcurrentUpdating(err)
+	}
+
+	return err
+}
+
+func (impl *corpSigning) UpdateApplicationWithPDF(cs *domain.CorpSigning, pdf []byte) error {
+	filter, err := impl.toCorpSigningIndex(cs.Id)
+	if err != nil {
+		return err
+	}
+
+	updateDoc := bson.M{
+		fieldDate:            cs.Date,
+		fieldCLAId:           cs.Link.CLAId,
+		fieldLang:            cs.Link.Language.Language(),
+		fieldRep:             toRepDO(&cs.Rep),
+		fieldCorp:            toCorpDO(&cs.Corp),
+		fieldHasPDF:          true,
+		fieldPDF:             pdf,
 		fieldAllInfo:         cs.AllInfo,
 		fieldApprovalStatus:  cs.ApprovalStatus,
 		fieldRejectionReason: cs.RejectionReason,

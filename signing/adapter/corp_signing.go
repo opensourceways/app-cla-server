@@ -61,6 +61,21 @@ func (adapter *corpSigningAdatper) Sign(
 	return nil
 }
 
+func (adapter *corpSigningAdatper) SignWithPDF(
+	linkId string, opt *models.CorporationSigningCreateOption, claFields []models.CLAField, pdf []byte,
+) models.IModelError {
+	cmd, err := adapter.cmdToSignCorpCLA(linkId, opt, claFields)
+	if err != nil {
+		return errBadRequestParameter(err)
+	}
+
+	if err = adapter.s.SignWithPDF(&cmd, pdf); err != nil {
+		return toModelError(err)
+	}
+
+	return nil
+}
+
 func (adapter *corpSigningAdatper) cmdToSignCorpCLA(
 	linkId string, opt *models.CorporationSigningCreateOption, claFields []models.CLAField,
 ) (

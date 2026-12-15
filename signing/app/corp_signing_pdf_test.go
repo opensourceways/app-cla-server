@@ -12,7 +12,11 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/emailservice"
 )
 
-const testPDFContent = "%PDF-1.4 test content"
+const (
+	testPDFContent = "%PDF-1.4 test content"
+
+	msgSignWithPDFUnexpectedErr = "SignWithPDF: unexpected error %v"
+)
 
 type fakeCorpSigningRepoForPDF struct {
 	fakeCorpSigningRepoForOverwrite
@@ -64,7 +68,7 @@ func TestSignWithPDF_NewSigningCallsAddWithPDF(t *testing.T) {
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
 	if err := s.SignWithPDF(makeSignCmdWithPDF(), []byte(testPDFContent)); err != nil {
-		t.Fatalf("SignWithPDF: unexpected error %v", err)
+		t.Fatalf(msgSignWithPDFUnexpectedErr, err)
 	}
 	if repo.addWithPDFCalls != 1 {
 		t.Errorf("AddWithPDF calls: got %d, want 1", repo.addWithPDFCalls)
@@ -92,7 +96,7 @@ func TestSignWithPDF_OverwriteRejectedCallsUpdateApplicationWithPDF(t *testing.T
 	s := newCorpSigningServiceForSignTest(repo, &fakeVCService{})
 
 	if err := s.SignWithPDF(makeSignCmdWithPDF(), []byte(testPDFContent)); err != nil {
-		t.Fatalf("SignWithPDF: unexpected error %v", err)
+		t.Fatalf(msgSignWithPDFUnexpectedErr, err)
 	}
 	if repo.updateAppWithPDFCalls != 1 {
 		t.Errorf("UpdateApplicationWithPDF calls: got %d, want 1", repo.updateAppWithPDFCalls)
@@ -291,7 +295,7 @@ func TestSignWithPDF_NewSigningNotifiesCommunityAdmin(t *testing.T) {
 	s := newCorpSigningServiceForSignTestWithLink(repo, &fakeVCService{}, linkRepo)
 
 	if err := s.SignWithPDF(makeSignCmdWithPDF(), []byte(testPDFContent)); err != nil {
-		t.Fatalf("SignWithPDF: unexpected error %v", err)
+		t.Fatalf(msgSignWithPDFUnexpectedErr, err)
 	}
 	if repo.addWithPDFCalls != 1 {
 		t.Errorf("AddWithPDF calls: got %d, want 1", repo.addWithPDFCalls)

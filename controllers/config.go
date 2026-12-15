@@ -67,7 +67,7 @@ func (cfg *Config) SetDefault() {
 	}
 
 	if cfg.MaxSizeOfCorpCLAPDF <= 0 {
-		cfg.MaxSizeOfCorpCLAPDF = 10 << 20
+		cfg.MaxSizeOfCorpCLAPDF = 5 << 20
 	}
 
 	if cfg.PasswordRetrievalExpiry < 3600 {

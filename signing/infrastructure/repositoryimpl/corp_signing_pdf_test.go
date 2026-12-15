@@ -55,6 +55,32 @@ func newCorpSigningForPDFTest() *domain.CorpSigning {
 	}
 }
 
+func assertPDFStored(t *testing.T, doc bson.M) {
+	t.Helper()
+
+	pdfField, ok := doc[fieldPDF]
+	if !ok {
+		t.Fatal("doc should contain pdf field")
+	}
+	pdfBytes, ok := pdfField.([]byte)
+	if !ok || string(pdfBytes) != testPDFBytes {
+		t.Errorf("doc pdf field: got %v, want %q", pdfField, testPDFBytes)
+	}
+}
+
+func assertHasPDFTrue(t *testing.T, doc bson.M) {
+	t.Helper()
+
+	hasPDFField, ok := doc[fieldHasPDF]
+	if !ok {
+		t.Fatal("doc should contain has_pdf field")
+	}
+	hasPDF, ok := hasPDFField.(bool)
+	if !ok || !hasPDF {
+		t.Errorf("doc has_pdf field: got %v, want true", hasPDFField)
+	}
+}
+
 func TestAddWithPDF_StoresPDFAndHasPDF(t *testing.T) {
 	fake := &fakeDAOForPDF{insertIfNotExistsId: "new-id"}
 	impl := &corpSigning{dao: fake}
@@ -71,23 +97,8 @@ func TestAddWithPDF_StoresPDFAndHasPDF(t *testing.T) {
 		t.Fatal("InsertDocIfNotExists was not called")
 	}
 
-	pdfField, ok := doc[fieldPDF]
-	if !ok {
-		t.Fatal("doc should contain pdf field")
-	}
-	pdfBytes, ok := pdfField.([]byte)
-	if !ok || string(pdfBytes) != testPDFBytes {
-		t.Errorf("doc pdf field: got %v, want %q", pdfField, testPDFBytes)
-	}
-
-	hasPDFField, ok := doc[fieldHasPDF]
-	if !ok {
-		t.Fatal("doc should contain has_pdf field")
-	}
-	hasPDF, ok := hasPDFField.(bool)
-	if !ok || !hasPDF {
-		t.Errorf("doc has_pdf field: got %v, want true", hasPDFField)
-	}
+	assertPDFStored(t, doc)
+	assertHasPDFTrue(t, doc)
 
 	if v, ok := doc[fieldVersion]; !ok || v != 0 {
 		t.Errorf("doc version: got %v, want 0", v)
@@ -142,23 +153,8 @@ func TestUpdateApplicationWithPDF_SetsPDFAndHasPDF(t *testing.T) {
 		t.Fatal("UpdateDoc was not called")
 	}
 
-	pdfField, ok := fake.updateDocDoc[fieldPDF]
-	if !ok {
-		t.Fatal("updateDoc should contain pdf field")
-	}
-	pdfBytes, ok := pdfField.([]byte)
-	if !ok || string(pdfBytes) != testPDFBytes {
-		t.Errorf("updateDoc pdf field: got %v, want %q", pdfField, testPDFBytes)
-	}
-
-	hasPDFField, ok := fake.updateDocDoc[fieldHasPDF]
-	if !ok {
-		t.Fatal("updateDoc should contain has_pdf field")
-	}
-	hasPDF, ok := hasPDFField.(bool)
-	if !ok || !hasPDF {
-		t.Errorf("updateDoc has_pdf field: got %v, want true", hasPDFField)
-	}
+	assertPDFStored(t, fake.updateDocDoc)
+	assertHasPDFTrue(t, fake.updateDocDoc)
 
 	if fake.updateDocVer != 3 {
 		t.Errorf("UpdateDoc version: got %d, want 3", fake.updateDocVer)

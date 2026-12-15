@@ -122,6 +122,8 @@ func (s *corpSigningService) createSigningWithPDF(cmd *CmdToSignCorpCLA, pdf []b
 		return err
 	}
 
+	s.notifySubmissionToCommunityAdmin(&v)
+
 	return nil
 }
 
@@ -212,14 +214,8 @@ func (s *corpSigningService) overwriteExisting(existing *domain.CorpSigning, cmd
 }
 
 func (s *corpSigningService) notifyOverwriteToCommunityAdmin(cs *domain.CorpSigning, oldCorpName, newCorpName string) {
-	if s.linkRepo == nil {
-		return
-	}
-
-	link, err := s.linkRepo.Find(cs.Link.Id)
+	link, err := s.findLinkForNotification(cs.Link.Id, "overwrite")
 	if err != nil {
-		log.Error("failed to find link for overwrite notification",
-			"link_id", cs.Link.Id, "error", err)
 		return
 	}
 
@@ -235,15 +231,57 @@ func (s *corpSigningService) notifyOverwriteToCommunityAdmin(cs *domain.CorpSign
 		cs.Id, link.Org.Alias, oldCorpName, newCorpName,
 	)
 
+	s.sendNotificationAsync(link, &msg)
+}
+
+// notifySubmissionToCommunityAdmin informs the community admin that a new
+// corp signing application with the signed PDF has been submitted, since
+// the email round-trip it replaced no longer alerts the admin.
+func (s *corpSigningService) notifySubmissionToCommunityAdmin(cs *domain.CorpSigning) {
+	link, err := s.findLinkForNotification(cs.Link.Id, "submission")
+	if err != nil {
+		return
+	}
+
+	msg := emailservice.EmailMessage{
+		From:    link.Email.Addr.EmailAddr(),
+		To:      []string{link.Email.Addr.EmailAddr()},
+		Subject: "New corporation signing application has been submitted",
+	}
+	fmt.Fprintf(&msg.Content,
+		"A new corporation signing application (ID: %s) of \"%s\" has been submitted by the applicant, "+
+			"with the signed CLA PDF uploaded directly. "+
+			"Please review the application at your earliest convenience.",
+		cs.Id, link.Org.Alias,
+	)
+
+	s.sendNotificationAsync(link, &msg)
+}
+
+func (s *corpSigningService) findLinkForNotification(linkId, scene string) (*domain.Link, error) {
+	if s.linkRepo == nil {
+		return nil, fmt.Errorf("no link repo")
+	}
+
+	link, err := s.linkRepo.Find(linkId)
+	if err != nil {
+		log.Error("failed to find link for "+scene+" notification",
+			"link_id", linkId, "error", err)
+	}
+
+	return &link, err
+}
+
+func (s *corpSigningService) sendNotificationAsync(link *domain.Link, msg *emailservice.EmailMessage) {
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				log.Error("panic in overwrite notification email", "error", r)
+				log.Error("panic in community admin notification email", "error", r)
 			}
 		}()
-		if err := emailservice.SendEmail(link.Email.Platform, &msg); err != nil {
-			log.Error("failed to send overwrite notification email",
-				"link_id", cs.Link.Id, "error", err)
+		if err := emailservice.SendEmail(link.Email.Platform, msg); err != nil {
+			log.Error("failed to send community admin notification email",
+				"link_id", link.Id, "error", err)
 		}
 	}()
 }

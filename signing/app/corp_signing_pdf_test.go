@@ -2,11 +2,14 @@ package app
 
 import (
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
+	"github.com/opensourceways/app-cla-server/signing/domain/emailservice"
 )
 
 const testPDFContent = "%PDF-1.4 test content"
@@ -255,5 +258,54 @@ func TestSignWithPDF_PendingWithCorpNameConflictReturnsReSigning(t *testing.T) {
 	assertErrorCode(t, err, domain.ErrorCodeCorpSigningReSigning)
 	if repo.updateAppWithPDFCalls != 0 {
 		t.Errorf("UpdateApplicationWithPDF should not be called on conflict, got %d", repo.updateAppWithPDFCalls)
+	}
+}
+
+func TestSignWithPDF_NewSigningNotifiesCommunityAdmin(t *testing.T) {
+	emailClient := &fakeEmailClient{msgs: make(chan *emailservice.EmailMessage, 1)}
+	emailservice.Register("test-platform", emailClient)
+
+	repo := &fakeCorpSigningRepoForPDF{
+		fakeCorpSigningRepoForOverwrite: fakeCorpSigningRepoForOverwrite{
+			fakeCorpSigningRepo: fakeCorpSigningRepo{},
+			findByEmailFn: func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
+				return domain.CorpSigning{}, false, nil
+			},
+		},
+	}
+
+	linkRepo := &fakeLinkRepo{
+		findFn: func(linkId string) (domain.Link, error) {
+			return domain.Link{
+				Id:        linkId,
+				Submitter: testCommunityManagerUserId,
+				Org:       domain.OrgInfo{Alias: "TestOrg"},
+				Email: domain.EmailInfo{
+					Addr:     dp.CreateEmailAddr("admin@community.org"),
+					Platform: "test-platform",
+				},
+			}, nil
+		},
+	}
+
+	s := newCorpSigningServiceForSignTestWithLink(repo, &fakeVCService{}, linkRepo)
+
+	if err := s.SignWithPDF(makeSignCmdWithPDF(), []byte(testPDFContent)); err != nil {
+		t.Fatalf("SignWithPDF: unexpected error %v", err)
+	}
+	if repo.addWithPDFCalls != 1 {
+		t.Errorf("AddWithPDF calls: got %d, want 1", repo.addWithPDFCalls)
+	}
+
+	select {
+	case msg := <-emailClient.msgs:
+		if len(msg.To) != 1 || msg.To[0] != "admin@community.org" {
+			t.Errorf("submission email should go to the community admin, got %v", msg.To)
+		}
+		if !strings.Contains(msg.Content.String(), "has been submitted") {
+			t.Errorf("submission email should announce the submission, got: %s", msg.Content.String())
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timeout waiting for submission notification email")
 	}
 }

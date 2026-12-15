@@ -14,8 +14,8 @@ const testPDFContent = "%PDF-1.4 test content"
 type fakeCorpSigningRepoForPDF struct {
 	fakeCorpSigningRepoForOverwrite
 
-	addWithPDFFn          func(v *domain.CorpSigning, pdf []byte) error
-	updateAppWithPDFFn    func(cs *domain.CorpSigning, pdf []byte) error
+	addWithPDFFn       func(v *domain.CorpSigning, pdf []byte) error
+	updateAppWithPDFFn func(cs *domain.CorpSigning, pdf []byte) error
 
 	addWithPDFCalls       int
 	updateAppWithPDFCalls int

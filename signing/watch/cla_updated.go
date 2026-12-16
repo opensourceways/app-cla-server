@@ -127,8 +127,8 @@ func (impl *claUpdatedWatchImpl) handleGenCLADiff(msg message.CLAUpdatedMsg) {
 		CLAId:  msg.NewCLAId,
 	})
 
-	cmd := exec.Command(impl.pythonBin, "./util/generate_diff.py", oldPDFPath, newPDFPath, diffFile)
 	for i := 0; i < impl.config.PythonRetryTimes; i++ {
+		cmd := exec.Command(impl.pythonBin, "./util/generate_diff.py", oldPDFPath, newPDFPath, diffFile)
 		out, err := cmd.Output()
 		if err == nil {
 			break

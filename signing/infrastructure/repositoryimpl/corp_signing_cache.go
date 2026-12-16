@@ -320,6 +320,14 @@ func (c *cachedCorpSigning) Add(v *domain.CorpSigning) error {
 	return err
 }
 
+func (c *cachedCorpSigning) AddWithPDF(v *domain.CorpSigning, pdf []byte) error {
+	err := c.repo.AddWithPDF(v, pdf)
+	if err == nil {
+		go c.invalidateLink(v.Link.Id)
+	}
+	return err
+}
+
 func (c *cachedCorpSigning) AddForMigrate(v *domain.CorpSigning) error {
 	err := c.repo.AddForMigrate(v)
 	if err == nil {
@@ -362,6 +370,14 @@ func (c *cachedCorpSigning) Update(cs *domain.CorpSigning) error {
 
 func (c *cachedCorpSigning) UpdateApplication(cs *domain.CorpSigning) error {
 	err := c.repo.UpdateApplication(cs)
+	if err == nil {
+		go c.invalidateLink(cs.Link.Id)
+	}
+	return err
+}
+
+func (c *cachedCorpSigning) UpdateApplicationWithPDF(cs *domain.CorpSigning, pdf []byte) error {
+	err := c.repo.UpdateApplicationWithPDF(cs, pdf)
 	if err == nil {
 		go c.invalidateLink(cs.Link.Id)
 	}

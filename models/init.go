@@ -21,6 +21,7 @@ var (
 type corpSigningAdapter interface {
 	Verify(linkId, email string) (string, IModelError)
 	Sign(linkId string, opt *CorporationSigningCreateOption, claFields []CLAField) IModelError
+	SignWithPDF(linkId string, opt *CorporationSigningCreateOption, claFields []CLAField, pdf []byte) IModelError
 	Remove(string, string) IModelError
 	Get(userId, csId string, email dp.EmailAddr) (string, CorporationSigning, IModelError)
 	List(userId, linkId string) ([]CorporationSigningSummary, IModelError)

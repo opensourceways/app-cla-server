@@ -39,6 +39,7 @@ func NewCorpSigningService(
 type CorpSigningService interface {
 	Verify(cmd *CmdToCreateVerificationCode) (string, error)
 	Sign(cmd *CmdToSignCorpCLA) error
+	SignWithPDF(cmd *CmdToSignCorpCLA, pdf []byte) error
 	Remove(userId, csId string) error
 	Get(userId, csId string, email dp.EmailAddr) (string, CorpSigningInfoDTO, error)
 	List(userId, linkId string) ([]CorpSigningDTO, error)
@@ -88,6 +89,79 @@ func (s *corpSigningService) Sign(cmd *CmdToSignCorpCLA) error {
 	}
 
 	return s.overwriteExisting(&existing, cmd)
+}
+
+func (s *corpSigningService) SignWithPDF(cmd *CmdToSignCorpCLA, pdf []byte) error {
+	cmd1 := cmd.toCmd()
+	if err := s.vc.validate(&cmd1, cmd.VerificationCode); err != nil {
+		return err
+	}
+
+	existing, found, err := s.repo.FindByEmail(cmd.Link.Id, cmd.Rep.EmailAddr)
+	if err != nil {
+		return err
+	}
+
+	if !found {
+		return s.createSigningWithPDF(cmd, pdf)
+	}
+
+	if existing.IsApproved() {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+	}
+
+	return s.overwriteExistingWithPDF(&existing, cmd, pdf)
+}
+
+func (s *corpSigningService) createSigningWithPDF(cmd *CmdToSignCorpCLA, pdf []byte) error {
+	v := cmd.toCorpSigning()
+	if err := s.repo.AddWithPDF(&v, pdf); err != nil {
+		if commonRepo.IsErrorDuplicateCreating(err) {
+			return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
+		}
+		return err
+	}
+
+	s.notifySubmissionToCommunityAdmin(&v)
+
+	return nil
+}
+
+func (s *corpSigningService) overwriteExistingWithPDF(existing *domain.CorpSigning, cmd *CmdToSignCorpCLA, pdf []byte) error {
+	corpDomain := cmd.Rep.EmailAddr.Domain()
+	conflict, err := s.repo.FindByNameAndDomain(
+		cmd.Link.Id, cmd.CorpName.CorpName(), corpDomain, existing.Id,
+	)
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return domain.NewDomainError(domain.ErrorCodeCorpSigningReSigning)
+	}
+
+	oldCorpName := existing.Corp.Name.CorpName()
+
+	existing.OverwriteApplication(cmd.CorpName, cmd.Rep, cmd.AllSingingInfo, cmd.Link)
+
+	log.Info("[audit] corp_signing_overwrite_with_pdf",
+		"link_id", cmd.Link.Id,
+		"corp_signing_id", existing.Id,
+		"old_corp_name", oldCorpName,
+		"new_corp_name", cmd.CorpName.CorpName(),
+		"rep_email", util.MaskEmail(cmd.Rep.EmailAddr.EmailAddr()),
+	)
+
+	if err := s.repo.UpdateApplicationWithPDF(existing, pdf); err != nil {
+		if commonRepo.IsErrorConcurrentUpdating(err) {
+			if latest, e := s.repo.Find(existing.Id); e == nil && latest.IsApproved() {
+				return domain.NewDomainError(domain.ErrorCodeCorpSigningAlreadyApproved)
+			}
+		}
+		return err
+	}
+
+	s.notifyOverwriteToCommunityAdmin(existing, oldCorpName, cmd.CorpName.CorpName())
+	return nil
 }
 
 func (s *corpSigningService) createSigning(cmd *CmdToSignCorpCLA) error {
@@ -140,14 +214,8 @@ func (s *corpSigningService) overwriteExisting(existing *domain.CorpSigning, cmd
 }
 
 func (s *corpSigningService) notifyOverwriteToCommunityAdmin(cs *domain.CorpSigning, oldCorpName, newCorpName string) {
-	if s.linkRepo == nil {
-		return
-	}
-
-	link, err := s.linkRepo.Find(cs.Link.Id)
+	link, err := s.findLinkForNotification(cs.Link.Id, "overwrite")
 	if err != nil {
-		log.Error("failed to find link for overwrite notification",
-			"link_id", cs.Link.Id, "error", err)
 		return
 	}
 
@@ -163,15 +231,57 @@ func (s *corpSigningService) notifyOverwriteToCommunityAdmin(cs *domain.CorpSign
 		cs.Id, link.Org.Alias, oldCorpName, newCorpName,
 	)
 
+	s.sendNotificationAsync(link, &msg)
+}
+
+// notifySubmissionToCommunityAdmin informs the community admin that a new
+// corp signing application with the signed PDF has been submitted, since
+// the email round-trip it replaced no longer alerts the admin.
+func (s *corpSigningService) notifySubmissionToCommunityAdmin(cs *domain.CorpSigning) {
+	link, err := s.findLinkForNotification(cs.Link.Id, "submission")
+	if err != nil {
+		return
+	}
+
+	msg := emailservice.EmailMessage{
+		From:    link.Email.Addr.EmailAddr(),
+		To:      []string{link.Email.Addr.EmailAddr()},
+		Subject: "New corporation signing application has been submitted",
+	}
+	fmt.Fprintf(&msg.Content,
+		"A new corporation signing application (ID: %s) of \"%s\" has been submitted by the applicant, "+
+			"with the signed CLA PDF uploaded directly. "+
+			"Please review the application at your earliest convenience.",
+		cs.Id, link.Org.Alias,
+	)
+
+	s.sendNotificationAsync(link, &msg)
+}
+
+func (s *corpSigningService) findLinkForNotification(linkId, scene string) (*domain.Link, error) {
+	if s.linkRepo == nil {
+		return nil, fmt.Errorf("no link repo")
+	}
+
+	link, err := s.linkRepo.Find(linkId)
+	if err != nil {
+		log.Error("failed to find link for "+scene+" notification",
+			"link_id", linkId, "error", err)
+	}
+
+	return &link, err
+}
+
+func (s *corpSigningService) sendNotificationAsync(link *domain.Link, msg *emailservice.EmailMessage) {
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				log.Error("panic in overwrite notification email", "error", r)
+				log.Error("panic in community admin notification email", "error", r)
 			}
 		}()
-		if err := emailservice.SendEmail(link.Email.Platform, &msg); err != nil {
-			log.Error("failed to send overwrite notification email",
-				"link_id", cs.Link.Id, "error", err)
+		if err := emailservice.SendEmail(link.Email.Platform, msg); err != nil {
+			log.Error("failed to send community admin notification email",
+				"link_id", link.Id, "error", err)
 		}
 	}()
 }

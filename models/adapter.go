@@ -84,6 +84,10 @@ func SignCropCLA(linkId string, opt *CorporationSigningCreateOption, claFields [
 	return corpSigningAdapterInstance.Sign(linkId, opt, claFields)
 }
 
+func SignCropCLAWithPDF(linkId string, opt *CorporationSigningCreateOption, claFields []CLAField, pdf []byte) IModelError {
+	return corpSigningAdapterInstance.SignWithPDF(linkId, opt, claFields, pdf)
+}
+
 func RemoveCorpSigning(userId, csId string) IModelError {
 	return corpSigningAdapterInstance.Remove(userId, csId)
 }

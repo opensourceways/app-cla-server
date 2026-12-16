@@ -403,7 +403,7 @@ func (adapter *claAdatper) runGenerateDiff(oldFile, newFile, outFile string) err
 	var lastErr error
 	for i := 0; i < times; i++ {
 		cmd := exec.Command(adapter.pythonBin, "./util/generate_diff.py", oldFile, newFile, outFile)
-		out, err := cmd.Output()
+		out, err := cmd.CombinedOutput()
 		if err == nil {
 			return nil
 		}

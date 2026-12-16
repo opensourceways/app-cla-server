@@ -73,7 +73,7 @@ func appendCorpPDFSignaturePage(pythonBin, pdfFile, sigFile, outfile string) err
 
 	// merge file
 	cmd := exec.Command(pythonBin, "./util/merge_signature.py", "append", pdfFile, sigFile, outfile)
-	if out, err := cmd.Output(); err != nil {
+	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("append signature page of pdf failed: %s, %s", out, err.Error())
 	}
 

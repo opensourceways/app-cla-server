@@ -238,6 +238,7 @@ func (impl *notifyAdminWatchImpl) handleSendEmail(link *repository.LinkCLA, corp
 		return fmt.Errorf("failed to send email msg: admin name is null: %s", link.Id)
 	}
 	builder := emailtmpl.CLAUpdated{
+		Lang:             langOf(corp.Link.Language),
 		Org:              link.Org.Alias,
 		AdminName:        corp.Admin.Name.Name(),
 		ProjectURL:       link.Org.ProjectURL,
@@ -253,7 +254,6 @@ func (impl *notifyAdminWatchImpl) handleSendEmail(link *repository.LinkCLA, corp
 	if to := impl.config.genNotifyEmailTo(); to != "" {
 		emailMsg.To = []string{to}
 	}
-	emailMsg.Subject = "CLA has been updated"
 
 	worker.GetEmailWorker().SendSimpleMessage(link.Email.Platform, &emailMsg)
 
@@ -267,6 +267,7 @@ func (impl *notifyAdminWatchImpl) handleSendEmail(link *repository.LinkCLA, corp
 		"recipient", util.MaskEmail(corp.Admin.EmailAddr.EmailAddr()),
 		"from", emailMsg.From,
 		"subject", emailMsg.Subject,
+		"lang", emailtmpl.NormalizeLang(langOf(corp.Link.Language)),
 		"new_cla_id", corp.CLANotify,
 		"signed_cla_id", corp.Link.CLAInfo.CLAId,
 		"notify_count", corp.ClaNotifyCount,
@@ -444,12 +445,9 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 	updateDate := time.Unix(claUpdatedAt, 0).Format("2006-01-02")
 
 	// 生成一次性确认令牌；失败时降级为仅含验证码链接的邮件
-	confirmToken, validDays := impl.genCLAConfirmToken(link, is, latestCLA)
-
-	// 构造个人签署 URL：从 claPlatformURL 提取 scheme+host，避免 /sign/sign-cla 双前缀
-	// 最终格式：https://clasign.osinfra.cn/sign-cla/{linkId}/individual-update?email=xxx[&t=token]
 	// 令牌挂在签署页链接上：前端确认时经 CLA-Confirm-Token 请求头提交，
 	// 失效则同页回退验证码确认。
+	confirmToken, validDays := impl.genCLAConfirmToken(link, is, latestCLA)
 	signURL := fmt.Sprintf("%s/sign-cla/%s/individual-update?email=%s",
 		impl.rootURL(), link.Id, is.Rep.EmailAddr.EmailAddr())
 	if confirmToken != "" {
@@ -457,6 +455,7 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 	}
 
 	builder := emailtmpl.CLAUpdatedIndividual{
+		Lang:             langOf(is.Link.Language),
 		Name:             name,
 		Org:              link.Org.Alias,
 		UpdateDate:       updateDate,
@@ -475,7 +474,6 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 	if to := impl.config.genNotifyEmailTo(); to != "" {
 		emailMsg.To = []string{to}
 	}
-	emailMsg.Subject = "CLA has been updated - Action Required"
 
 	worker.GetEmailWorker().SendSimpleMessage(link.Email.Platform, &emailMsg)
 
@@ -487,6 +485,7 @@ func (impl *notifyAdminWatchImpl) handleSendIndividualEmail(link *repository.Lin
 		"recipient", util.MaskEmail(is.Rep.EmailAddr.EmailAddr()),
 		"from", emailMsg.From,
 		"subject", emailMsg.Subject,
+		"lang", emailtmpl.NormalizeLang(langOf(is.Link.Language)),
 		"new_cla_id", latestCLA.Id,
 		"signed_cla_id", is.Link.CLAInfo.CLAId,
 		"notify_count", is.ClaNotifyCount,
@@ -572,4 +571,11 @@ func (impl *notifyAdminWatchImpl) nextDelay(interval time.Duration) time.Duratio
 		return 12 * time.Hour
 	}
 	return interval
+}
+
+func langOf(l dp.Language) string {
+	if l == nil {
+		return ""
+	}
+	return l.Language()
 }

@@ -1,4 +1,5 @@
-Dear {{.Name}},
+{{define "subject"}}CLA has been updated - Action Required{{end}}
+{{define "body"}}Dear {{.Name}},
 
 The Contributor License Agreement (CLA) of the {{.Org}} community has been updated on {{.UpdateDate}}.
 
@@ -14,4 +15,4 @@ Within {{.GracePeriodDays}} days after the update, you would still match the lat
 Have questions or need help? Just reply to this email and the {{.Org}} Community Support Team will help you sort it out.
 
 Address of the {{.Org}} Project:
-  {{.ProjectURL}}
+  {{.ProjectURL}}{{end}}

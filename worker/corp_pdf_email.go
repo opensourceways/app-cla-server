@@ -117,6 +117,7 @@ func (impl *corpPDFEmail) genEmailTmpl() {
 	signing := &impl.signing
 
 	impl.tmpl = emailtmpl.CorporationSigning{
+		Lang:        signing.CLALanguage,
 		Org:         orgInfo.OrgAlias,
 		Date:        signing.Date,
 		AdminName:   signing.AdminName,
@@ -139,9 +140,6 @@ func (impl *corpPDFEmail) genMsg() error {
 		return fmt.Errorf("error to gen email msg, err:%s", err.Error())
 	}
 
-	msg.Subject = fmt.Sprintf(
-		"Signing Corporation CLA on project of \"%s\"", impl.orgInfo.OrgAlias,
-	)
 	msg.To = []string{impl.signing.AdminEmail}
 	msg.From = impl.orgInfo.OrgEmail
 	msg.Attachment = impl.pdfFilePath

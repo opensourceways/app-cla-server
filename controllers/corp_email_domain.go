@@ -74,8 +74,8 @@ func (ctl *CorpEmailDomainController) Verify() {
 
 	sendEmailToIndividual(
 		req.Email, &orgInfo,
-		"Verification code for adding corporation's another email domain",
 		emailtmpl.AddingCorpEmailDomain{
+			Lang:       cs.CLALanguage,
 			Corp:       cs.CorporationName,
 			Org:        orgInfo.OrgAlias,
 			Code:       code,

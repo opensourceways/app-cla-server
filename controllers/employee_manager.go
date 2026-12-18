@@ -1,8 +1,6 @@
 package controllers
 
 import (
-	"fmt"
-
 	"github.com/opensourceways/app-cla-server/models"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/emailtmpl"
 )
@@ -53,7 +51,7 @@ func (ctl *EmployeeManagerController) Post() {
 
 	ctl.sendSuccessResp(action, "successfully")
 
-	notifyCorpManagerWhenAdding(pl.LinkID, &orgInfo, added)
+	notifyCorpManagerWhenAdding(pl.LinkID, &orgInfo, added, corpSigningLangOf(pl, pl.SigningId))
 }
 
 // @Title Delete
@@ -94,15 +92,15 @@ func (ctl *EmployeeManagerController) Delete() {
 
 	ctl.sendSuccessResp(action, "successfully")
 
-	subject := fmt.Sprintf("Revoking the authorization on project of \"%s\"", orgInfo.OrgAlias)
-
+	lang := corpSigningLangOf(pl, pl.SigningId)
 	for _, item := range deleted {
 		msg := emailtmpl.RemovingCorpManager{
+			Lang:       lang,
 			User:       item.Name,
 			Org:        orgInfo.OrgAlias,
 			ProjectURL: orgInfo.ProjectURL,
 		}
-		sendEmailToIndividual(item.Email, &orgInfo, subject, &msg)
+		sendEmailToIndividual(item.Email, &orgInfo, &msg)
 	}
 }
 

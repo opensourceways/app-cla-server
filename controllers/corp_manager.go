@@ -72,13 +72,13 @@ func (ctl *CorporationManagerController) AddCorpAdmin() {
 		version = *opt.Version
 	}
 
-	ctl.createCorpAdminAndNotify(pl.UserId, csId, version, action)
+	ctl.createCorpAdminAndNotify(pl.UserId, csId, version, action, corpSigningLangOf(pl, csId))
 }
 
 // createCorpAdminAndNotify creates the corp admin of a signing — which also
 // sets its approval status to approved — and notifies the new admin by email.
 // It reports whether the response was a success.
-func (ctl *baseController) createCorpAdminAndNotify(userId, csId string, version int, action string) bool {
+func (ctl *baseController) createCorpAdminAndNotify(userId, csId string, version int, action, lang string) bool {
 	linkId, added, merr := models.CreateCorporationAdministratorByAdapter(userId, csId, version)
 	if merr != nil {
 		if merr.IsErrorOf(models.ErrNoLinkOrManagerExists) {
@@ -99,7 +99,7 @@ func (ctl *baseController) createCorpAdminAndNotify(userId, csId string, version
 
 	ctl.sendSuccessResp(action, "successfully")
 
-	notifyCorpAdmin(linkId, &orgInfo, &added)
+	notifyCorpAdmin(linkId, &orgInfo, &added, lang)
 
 	return true
 }

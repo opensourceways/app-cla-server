@@ -17,15 +17,18 @@ const (
 )
 
 type mockCorpSigningService struct {
-	findByIdx            string
-	findCs               domain.CorpSigning
-	findErr              error
-	updateApprovalErr    error
-	updateApprovalCalled bool
-	lastStatus           string
-	lastUserId           string
-	lastCsId             string
-	lastVersion          int
+	findByIdx              string
+	findCs                 domain.CorpSigning
+	findErr                error
+	updateApprovalErr      error
+	updateApprovalCalled   bool
+	lastStatus             string
+	lastUserId             string
+	lastCsId               string
+	lastVersion            int
+	findProgressByEmailFn  func(email string) ([]app.CorpSigningProgressDTO, error)
+	findProgressByEmailArg string
+	findProgressByEmailErr error
 }
 
 func (m *mockCorpSigningService) Verify(cmd *app.CmdToCreateVerificationCode) (string, error) {
@@ -85,6 +88,17 @@ func (m *mockCorpSigningService) UpdateApprovalStatus(userId, csId string, versi
 	m.lastVersion = version
 	m.lastStatus = status
 	return m.updateApprovalErr
+}
+
+func (m *mockCorpSigningService) FindProgressByEmail(email string) ([]app.CorpSigningProgressDTO, error) {
+	m.findProgressByEmailArg = email
+	if m.findProgressByEmailFn != nil {
+		return m.findProgressByEmailFn(email)
+	}
+	if m.findProgressByEmailErr != nil {
+		return nil, m.findProgressByEmailErr
+	}
+	return nil, nil
 }
 
 func TestAdapterUpdateApprovalStatusSuccess(t *testing.T) {

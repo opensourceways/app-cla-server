@@ -25,6 +25,7 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/messageimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/passwordimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/pdfratelimitimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/progressratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randombytesimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randomcodeimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
@@ -241,6 +242,10 @@ func initSigning(cfg *config.Config) error {
 
 	controllers.InitPDFRateLimiter(
 		pdfratelimitimpl.NewPDFRateLimiter(redisdb.DAO(), &cfg.Redisdb.TemplatePDFRateLimit),
+	)
+
+	controllers.InitProgressRateLimiter(
+		progressratelimitimpl.NewProgressRateLimiter(redisdb.DAO(), &cfg.Redisdb.ProgressRateLimit),
 	)
 
 	// watch

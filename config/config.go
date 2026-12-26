@@ -15,6 +15,7 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/loginimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/passwordimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/pdfratelimitimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/progressratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/smtpimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/symmetricencryptionimpl"
@@ -54,7 +55,8 @@ type redisdbConfig struct {
 	Captcha     captchaimpl.Config     `json:"captcha"`
 	VCRateLimit vcratelimitimpl.Config `json:"vc_rate_limit"`
 
-	TemplatePDFRateLimit pdfratelimitimpl.Config `json:"template_pdf_rate_limit"`
+	TemplatePDFRateLimit pdfratelimitimpl.Config          `json:"template_pdf_rate_limit"`
+	ProgressRateLimit    progressratelimitimpl.Config     `json:"progress_rate_limit"`
 }
 
 type Config struct {
@@ -87,6 +89,7 @@ func (cfg *Config) ConfigItems() []interface{} {
 		&cfg.Redisdb.Captcha,
 		&cfg.Redisdb.VCRateLimit,
 		&cfg.Redisdb.TemplatePDFRateLimit,
+		&cfg.Redisdb.ProgressRateLimit,
 		&cfg.Password,
 		&cfg.LocalCLA,
 		&cfg.Symmetric,

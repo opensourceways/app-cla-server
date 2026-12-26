@@ -78,3 +78,14 @@ type CorpSigningPendingDTO struct {
 	NotifyCount    int
 	LastNotifyTime int64
 }
+
+// CorpSigningProgressDTO is the public, minimal payload returned by the
+// anonymous progress-by-email endpoint. It exposes only the fields a caller
+// needs to follow the approval lifecycle of their own application.
+type CorpSigningProgressDTO struct {
+	CorpName        string `json:"corp_name"`
+	Date            string `json:"date"`
+	ApprovalStatus  string `json:"status"`
+	RejectionReason string `json:"rejection_reason"`
+	LinkId          string `json:"link_id"`
+}

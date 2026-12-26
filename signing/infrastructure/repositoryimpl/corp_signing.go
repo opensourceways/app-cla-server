@@ -24,6 +24,9 @@ func CorpSigningIndexes() []mongo.IndexModel {
 		// Compound index to support FindPage's $match(link_id) + $sort(date: -1),
 		// so the sort can be served by the index instead of an in-memory sort.
 		{Keys: bson.D{{Key: fieldLinkId, Value: 1}, {Key: fieldDate, Value: -1}}},
+		// Fast lookup by representative email — the public progress-by-email
+		// query endpoint scans corp_signing by rep.email across all links.
+		{Keys: bson.D{{Key: childField(fieldRep, fieldEmail), Value: 1}}},
 	}
 }
 
@@ -546,6 +549,38 @@ func (impl *corpSigning) FindByEmail(linkId string, email dp.EmailAddr) (cs doma
 	}
 
 	return do.toCorpSigning(), true, nil
+}
+
+// FindProgressByEmail returns all corp signing applications submitted from
+// the given email, across all community links. It projects only the minimal
+// fields needed by the public progress query (corp name, date, link id,
+// approval status, rejection reason and admin for status inference).
+func (impl *corpSigning) FindProgressByEmail(email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
+	filter := bson.M{
+		childField(fieldRep, fieldEmail): email.EmailAddr(),
+	}
+
+	project := bson.M{
+		fieldDate:            1,
+		fieldCorp:            1,
+		fieldLinkId:          1,
+		fieldApprovalStatus:  1,
+		fieldRejectionReason: 1,
+		fieldAdmin:           1,
+	}
+
+	var dos []corpSigningDO
+
+	if err := impl.dao.GetDocs(filter, project, &dos); err != nil {
+		return nil, err
+	}
+
+	v := make([]repository.CorpSigningSummary, len(dos))
+	for i := range dos {
+		v[i] = dos[i].toCorpSigningSummary()
+	}
+
+	return v, nil
 }
 
 func (impl *corpSigning) FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error) {

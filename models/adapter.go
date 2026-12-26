@@ -124,6 +124,13 @@ func UpdateCorpAutoApproval(csId string, enabled bool) IModelError {
 	return corpSigningAdapterInstance.UpdateAutoApproval(csId, enabled)
 }
 
+// FindCorpSigningProgress returns the corp signing approval progress for the
+// given email. It is the entry point used by the anonymous
+// GET /v1/corporation-signing/progress/:email endpoint.
+func FindCorpSigningProgress(email string) (interface{}, IModelError) {
+	return corpSigningAdapterInstance.FindProgressByEmail(email)
+}
+
 // corp pdf
 
 func UploadCorpPDF(userId, csId string, pdf []byte) IModelError {

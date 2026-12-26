@@ -290,6 +290,26 @@ func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, ver
 	return nil
 }
 
+// FindProgressByEmail validates the email at the adapter boundary and
+// delegates to the app service. An invalid email yields
+// errBadRequestParameter (HTTP 400), matching the convention used by other
+// adapter methods that accept user-provided params. Any service error is
+// also surfaced as errBadRequestParameter since the only failure mode of
+// the underlying query is an invalid email or a repository error, neither
+// of which should leak internals to the anonymous caller.
+func (adapter *corpSigningAdatper) FindProgressByEmail(email string) (interface{}, models.IModelError) {
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		return nil, errBadRequestParameter(err)
+	}
+
+	v, err := adapter.s.FindProgressByEmail(email)
+	if err != nil {
+		return nil, errBadRequestParameter(err)
+	}
+
+	return v, nil
+}
+
 func getAllSigningInfo(
 	input models.TypeSigningInfo, fields []models.CLAField, t dp.CLAType, l dp.Language,
 ) (domain.AllSingingInfo, error) {

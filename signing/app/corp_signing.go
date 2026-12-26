@@ -52,6 +52,7 @@ type CorpSigningService interface {
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
 	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
+	FindProgressByEmail(email string) ([]CorpSigningProgressDTO, error)
 }
 
 type corpSigningService struct {
@@ -591,6 +592,37 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 	}
 
 	return nil
+}
+
+// FindProgressByEmail returns the approval progress of every corp signing
+// application the given email has submitted, across all community links.
+// It performs no permission check: the endpoint is intentionally anonymous
+// and the email itself is the only authorization key. Rejection reasons are
+// included because the caller is by construction the applicant.
+func (s *corpSigningService) FindProgressByEmail(email string) ([]CorpSigningProgressDTO, error) {
+	emailAddr, err := dp.NewEmailAddr(email)
+	if err != nil {
+		return nil, err
+	}
+
+	summaries, err := s.repo.FindProgressByEmail(emailAddr)
+	if err != nil || len(summaries) == 0 {
+		return nil, err
+	}
+
+	r := make([]CorpSigningProgressDTO, len(summaries))
+	for i := range summaries {
+		item := &summaries[i]
+		r[i] = CorpSigningProgressDTO{
+			CorpName:        item.Corp.Name.CorpName(),
+			Date:            item.Date,
+			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
+			RejectionReason: item.RejectionReason,
+			LinkId:          item.Link.Id,
+		}
+	}
+
+	return r, nil
 }
 
 func (s *corpSigningService) notifyRejectionToApplicant(cs *domain.CorpSigning, reason string) {

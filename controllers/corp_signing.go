@@ -9,6 +9,7 @@ import (
 	"github.com/opensourceways/app-cla-server/models"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/emailtmpl"
+	"github.com/opensourceways/app-cla-server/util"
 	"github.com/opensourceways/app-cla-server/worker"
 )
 
@@ -18,7 +19,9 @@ type CorporationSigningController struct {
 
 func (ctl *CorporationSigningController) Prepare() {
 	v := ctl.routerPattern()
-	if strings.HasSuffix(v, ":link_id/corps/:email") || ctl.isPostRequest() {
+	if strings.HasSuffix(v, ":link_id/corps/:email") ||
+		strings.HasSuffix(v, "progress/:email") ||
+		ctl.isPostRequest() {
 		ctl.apiPrepare("")
 	} else {
 		if strings.HasSuffix(v, "/cla/diff") || strings.HasSuffix(v, "/cla/agree") {
@@ -405,6 +408,38 @@ func (ctl *CorporationSigningController) GetCorpInfo() {
 	r, merr := models.FindCorpSummary(
 		ctl.GetString(":link_id"), ctl.GetString(":email"),
 	)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+	} else {
+		ctl.sendSuccessResp(action, r)
+	}
+}
+
+// @Title GetProgress
+// @Description query the approval progress of corp signing applications by email (no auth required)
+// @Tags CorpSigning
+// @Accept json
+// @Param  email  path  string  true  "applicant email"
+// @Success 200 {object} controllers.respData
+// @Failure 400 error_parsing_api_body:     the email is invalid
+// @Failure 400 too_many_request:           IP triggered rate limiting
+// @Failure 400 missing_url_path_parameter: missing path parameter
+// @Failure 500 system_error:               system error
+// @router /progress/:email [get]
+func (ctl *CorporationSigningController) GetProgress() {
+	action := "query corp signing progress"
+
+	if fr := ctl.checkProgressRateLimit(); fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	email := ctl.GetString(":email")
+
+	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
+		"action", action, "email", util.MaskEmail(email))
+
+	r, merr := models.FindCorpSigningProgress(email)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 	} else {

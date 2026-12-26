@@ -606,7 +606,7 @@ func (s *corpSigningService) FindProgressByEmail(email string) ([]CorpSigningPro
 	}
 
 	summaries, err := s.repo.FindProgressByEmail(emailAddr)
-	if err != nil || len(summaries) == 0 {
+	if err != nil {
 		return nil, err
 	}
 

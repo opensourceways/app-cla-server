@@ -294,9 +294,9 @@ func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, ver
 // delegates to the app service. An invalid email yields
 // errBadRequestParameter (HTTP 400), matching the convention used by other
 // adapter methods that accept user-provided params. Any service error is
-// also surfaced as errBadRequestParameter since the only failure mode of
-// the underlying query is an invalid email or a repository error, neither
-// of which should leak internals to the anonymous caller.
+// surfaced via toModelError so that database/internal errors map to
+// ErrSystemError (HTTP 500) and are masked by the response layer, avoiding
+// leakage of internal details to the anonymous caller.
 func (adapter *corpSigningAdatper) FindProgressByEmail(email string) (interface{}, models.IModelError) {
 	if _, err := dp.NewEmailAddr(email); err != nil {
 		return nil, errBadRequestParameter(err)
@@ -304,7 +304,7 @@ func (adapter *corpSigningAdatper) FindProgressByEmail(email string) (interface{
 
 	v, err := adapter.s.FindProgressByEmail(email)
 	if err != nil {
-		return nil, errBadRequestParameter(err)
+		return nil, toModelError(err)
 	}
 
 	return v, nil

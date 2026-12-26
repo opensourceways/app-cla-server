@@ -151,8 +151,8 @@ func TestFindProgressByEmailEmptyResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindProgressByEmail: unexpected error %v", err)
 	}
-	if r != nil {
-		t.Errorf("expected nil result for no records, got %+v", r)
+	if len(r) != 0 {
+		t.Errorf("expected empty slice for no records, got %d items", len(r))
 	}
 }
 

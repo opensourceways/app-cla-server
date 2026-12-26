@@ -36,8 +36,8 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 	if merr == nil {
 		t.Fatal("expected error when service fails, got nil")
 	}
-	if !merr.IsErrorOf(models.ErrBadRequestParameter) {
-		t.Errorf("error code: got %q, want %q (service errors map to bad_request_parameter)", merr.ErrCode(), models.ErrBadRequestParameter)
+	if !merr.IsErrorOf(models.ErrSystemError) {
+		t.Errorf("error code: got %q, want %q (service errors map to system_error)", merr.ErrCode(), models.ErrSystemError)
 	}
 	if svc.findProgressByEmailArg != "applicant@example.com" {
 		t.Errorf("service called with %q, want applicant@example.com", svc.findProgressByEmailArg)
@@ -84,7 +84,11 @@ func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 }
 
 func TestAdapterFindProgressByEmailEmptyResult(t *testing.T) {
-	svc := &mockCorpSigningService{}
+	svc := &mockCorpSigningService{
+		findProgressByEmailFn: func(email string) ([]app.CorpSigningProgressDTO, error) {
+			return []app.CorpSigningProgressDTO{}, nil
+		},
+	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
 	r, merr := adapter.FindProgressByEmail("nobody@example.com")

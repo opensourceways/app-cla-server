@@ -439,6 +439,11 @@ func (ctl *CorporationSigningController) GetProgress() {
 	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
 		"action", action, "email", util.MaskEmail(email))
 
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		ctl.sendFailedResultAsResp(newFailedApiResult(400, errParsingApiBody, err), action)
+		return
+	}
+
 	r, merr := models.FindCorpSigningProgress(email)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)

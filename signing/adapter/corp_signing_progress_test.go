@@ -9,6 +9,8 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain"
 )
 
+const testProgressApplicantEmail = "applicant@example.com"
+
 func TestAdapterFindProgressByEmailInvalidEmail(t *testing.T) {
 	svc := &mockCorpSigningService{}
 	adapter := NewCorpSigningAdapter(svc, nil)
@@ -32,14 +34,14 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	_, merr := adapter.FindProgressByEmail("applicant@example.com")
+	_, merr := adapter.FindProgressByEmail(testProgressApplicantEmail)
 	if merr == nil {
 		t.Fatal("expected error when service fails, got nil")
 	}
 	if !merr.IsErrorOf(models.ErrSystemError) {
 		t.Errorf("error code: got %q, want %q (service errors map to system_error)", merr.ErrCode(), models.ErrSystemError)
 	}
-	if svc.findProgressByEmailArg != "applicant@example.com" {
+	if svc.findProgressByEmailArg != testProgressApplicantEmail {
 		t.Errorf("service called with %q, want applicant@example.com", svc.findProgressByEmailArg)
 	}
 }
@@ -60,7 +62,7 @@ func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	r, merr := adapter.FindProgressByEmail("applicant@example.com")
+	r, merr := adapter.FindProgressByEmail(testProgressApplicantEmail)
 	if merr != nil {
 		t.Fatalf("unexpected error: %v", merr)
 	}

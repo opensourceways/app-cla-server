@@ -12,6 +12,15 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 )
 
+const (
+	testProgressApplicantEmail = "applicant@example.com"
+	testProgressLinkA          = "link-a"
+	testProgressLinkB          = "link-b"
+	testProgressCorpName       = "ACME Corp"
+
+	msgFindProgressErr = "FindProgressByEmail: unexpected error %v"
+)
+
 // TestFindProgressByEmailRepEmailIndex verifies that the public progress
 // query is backed by a dedicated index on rep.email so it cannot degrade
 // into a collection scan under load.
@@ -72,14 +81,14 @@ func TestFindProgressByEmailFilterAndProjection(t *testing.T) {
 		},
 	})
 
-	emailAddr := dp.CreateEmailAddr("applicant@example.com")
+	emailAddr := dp.CreateEmailAddr(testProgressApplicantEmail)
 
 	if _, err := impl.FindProgressByEmail(emailAddr); err != nil {
-		t.Fatalf("FindProgressByEmail: unexpected error %v", err)
+		t.Fatalf(msgFindProgressErr, err)
 	}
 
 	repEmailField := childField(fieldRep, fieldEmail)
-	if gotFilter[repEmailField] != "applicant@example.com" {
+	if gotFilter[repEmailField] != testProgressApplicantEmail {
 		t.Errorf("filter %s = %v, want applicant@example.com", repEmailField, gotFilter[repEmailField])
 	}
 
@@ -105,18 +114,18 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 			dos := result.(*[]corpSigningDO)
 			*dos = []corpSigningDO{
 				{
-					Id:               id1,
-					Date:             "2026-01-15",
-					LinkId:           "link-a",
-					ApprovalStatus:   domain.ApprovalStatusRejected,
-					RejectionReason:  "missing signature",
-					Corp:             corpDO{Name: "ACME Corp"},
-					Admin:            managerDO{RepDO: RepDO{Email: "applicant@example.com"}},
+					Id:              id1,
+					Date:            "2026-01-15",
+					LinkId:          testProgressLinkA,
+					ApprovalStatus:  domain.ApprovalStatusRejected,
+					RejectionReason: "missing signature",
+					Corp:            corpDO{Name: testProgressCorpName},
+					Admin:           managerDO{RepDO: RepDO{Email: testProgressApplicantEmail}},
 				},
 				{
 					Id:             id2,
 					Date:           "2026-02-01",
-					LinkId:         "link-b",
+					LinkId:         testProgressLinkB,
 					ApprovalStatus: domain.ApprovalStatusPending,
 					Corp:           corpDO{Name: "Example Ltd"},
 					Admin:          managerDO{},
@@ -126,15 +135,15 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 		},
 	})
 
-	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr("applicant@example.com"))
+	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr(testProgressApplicantEmail))
 	if err != nil {
-		t.Fatalf("FindProgressByEmail: unexpected error %v", err)
+		t.Fatalf(msgFindProgressErr, err)
 	}
 	if len(v) != 2 {
 		t.Fatalf("result count: got %d, want 2", len(v))
 	}
 
-	if v[0].Corp.Name.CorpName() != "ACME Corp" {
+	if v[0].Corp.Name.CorpName() != testProgressCorpName {
 		t.Errorf("v[0].CorpName = %q, want ACME Corp", v[0].Corp.Name.CorpName())
 	}
 	if v[0].ApprovalStatus != domain.ApprovalStatusRejected {
@@ -143,7 +152,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 	if v[0].RejectionReason != "missing signature" {
 		t.Errorf("v[0].RejectionReason = %q, want missing signature", v[0].RejectionReason)
 	}
-	if v[0].Link.Id != "link-a" {
+	if v[0].Link.Id != testProgressLinkA {
 		t.Errorf("v[0].LinkId = %q, want link-a", v[0].Link.Id)
 	}
 
@@ -156,7 +165,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 	if v[1].RejectionReason != "" {
 		t.Errorf("v[1].RejectionReason = %q, want empty", v[1].RejectionReason)
 	}
-	if v[1].Link.Id != "link-b" {
+	if v[1].Link.Id != testProgressLinkB {
 		t.Errorf("v[1].LinkId = %q, want link-b", v[1].Link.Id)
 	}
 }
@@ -172,7 +181,7 @@ func TestFindProgressByEmailEmptyResult(t *testing.T) {
 
 	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr("nobody@example.com"))
 	if err != nil {
-		t.Fatalf("FindProgressByEmail: unexpected error %v", err)
+		t.Fatalf(msgFindProgressErr, err)
 	}
 	if len(v) != 0 {
 		t.Errorf("result count: got %d, want 0", len(v))
@@ -208,15 +217,15 @@ func TestFindProgressByEmailLegacyEmptyStatusInferredApproved(t *testing.T) {
 				LinkId:         "link-legacy",
 				ApprovalStatus: "",
 				Corp:           corpDO{Name: "Legacy Corp"},
-				Admin:          managerDO{Id: "admin1", RepDO: RepDO{Email: "applicant@example.com"}},
+				Admin:          managerDO{Id: "admin1", RepDO: RepDO{Email: testProgressApplicantEmail}},
 			}}
 			return nil
 		},
 	})
 
-	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr("applicant@example.com"))
+	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr(testProgressApplicantEmail))
 	if err != nil {
-		t.Fatalf("FindProgressByEmail: unexpected error %v", err)
+		t.Fatalf(msgFindProgressErr, err)
 	}
 	if len(v) != 1 {
 		t.Fatalf("result count: got %d, want 1", len(v))
@@ -243,9 +252,9 @@ func TestCachedCorpSigningFindProgressByEmailPassThrough(t *testing.T) {
 			*dos = []corpSigningDO{{
 				Id:             id,
 				Date:           "2026-01-15",
-				LinkId:         "link-a",
+				LinkId:         testProgressLinkA,
 				ApprovalStatus: domain.ApprovalStatusRejected,
-				Corp:           corpDO{Name: "ACME Corp"},
+				Corp:           corpDO{Name: testProgressCorpName},
 			}}
 			return nil
 		},
@@ -253,14 +262,14 @@ func TestCachedCorpSigningFindProgressByEmailPassThrough(t *testing.T) {
 
 	c := NewCachedCorpSigning(dao, newFakeCacheDAOWithKeys(nil))
 
-	v, err := c.FindProgressByEmail(dp.CreateEmailAddr("applicant@example.com"))
+	v, err := c.FindProgressByEmail(dp.CreateEmailAddr(testProgressApplicantEmail))
 	if err != nil {
 		t.Fatalf("cached FindProgressByEmail: unexpected error %v", err)
 	}
 	if len(v) != 1 {
 		t.Fatalf("result count: got %d, want 1", len(v))
 	}
-	if v[0].Corp.Name.CorpName() != "ACME Corp" {
+	if v[0].Corp.Name.CorpName() != testProgressCorpName {
 		t.Errorf("CorpName: got %q, want ACME Corp", v[0].Corp.Name.CorpName())
 	}
 }

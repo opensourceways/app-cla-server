@@ -55,8 +55,8 @@ type redisdbConfig struct {
 	Captcha     captchaimpl.Config     `json:"captcha"`
 	VCRateLimit vcratelimitimpl.Config `json:"vc_rate_limit"`
 
-	TemplatePDFRateLimit pdfratelimitimpl.Config          `json:"template_pdf_rate_limit"`
-	ProgressRateLimit    progressratelimitimpl.Config     `json:"progress_rate_limit"`
+	TemplatePDFRateLimit pdfratelimitimpl.Config      `json:"template_pdf_rate_limit"`
+	ProgressRateLimit    progressratelimitimpl.Config `json:"progress_rate_limit"`
 }
 
 type Config struct {

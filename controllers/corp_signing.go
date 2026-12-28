@@ -18,27 +18,47 @@ type CorporationSigningController struct {
 }
 
 func (ctl *CorporationSigningController) Prepare() {
-	v := ctl.routerPattern()
-	if strings.HasSuffix(v, ":link_id/corps/:email") ||
-		strings.HasSuffix(v, "progress/:email") ||
-		ctl.isPostRequest() {
+	if ctl.shouldSkipPermission() {
 		ctl.apiPrepare("")
-	} else {
-		if strings.HasSuffix(v, "/cla/diff") || strings.HasSuffix(v, "/cla/agree") {
-			ctl.apiPrepare(PermissionCorpAdmin)
-		} else if strings.HasSuffix(v, "/auto-approval") {
-			if ctl.isGetRequest() {
-				ctl.apiPrepareWithAC(
-					&accessController{Payload: &acForCorpManagerPayload{}},
-					[]string{PermissionCorpAdmin, PermissionEmployeeManager},
-				)
-			} else {
-				ctl.apiPrepare(PermissionCorpAdmin)
-			}
-		} else {
-			ctl.apiPrepare(PermissionOwnerOfOrg)
-		}
+		return
 	}
+
+	ctl.prepareWithPermission()
+}
+
+func (ctl *CorporationSigningController) shouldSkipPermission() bool {
+	v := ctl.routerPattern()
+	return ctl.isPostRequest() ||
+		strings.HasSuffix(v, ":link_id/corps/:email") ||
+		strings.HasSuffix(v, "progress/:email")
+}
+
+func (ctl *CorporationSigningController) prepareWithPermission() {
+	v := ctl.routerPattern()
+
+	if strings.HasSuffix(v, "/cla/diff") || strings.HasSuffix(v, "/cla/agree") {
+		ctl.apiPrepare(PermissionCorpAdmin)
+		return
+	}
+
+	if strings.HasSuffix(v, "/auto-approval") {
+		ctl.prepareAutoApproval()
+		return
+	}
+
+	ctl.apiPrepare(PermissionOwnerOfOrg)
+}
+
+func (ctl *CorporationSigningController) prepareAutoApproval() {
+	if ctl.isGetRequest() {
+		ctl.apiPrepareWithAC(
+			&accessController{Payload: &acForCorpManagerPayload{}},
+			[]string{PermissionCorpAdmin, PermissionEmployeeManager},
+		)
+		return
+	}
+
+	ctl.apiPrepare(PermissionCorpAdmin)
 }
 
 // @Title SendVerificationCode

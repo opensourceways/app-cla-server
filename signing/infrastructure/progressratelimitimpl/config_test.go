@@ -4,10 +4,10 @@ import "testing"
 
 func TestProgressRateLimitConfigSetDefault(t *testing.T) {
 	tests := []struct {
-		name           string
-		input          Config
-		wantThreshold  int64
-		wantWindow     int64
+		name          string
+		input         Config
+		wantThreshold int64
+		wantWindow    int64
 	}{
 		{"empty defaults to 30/60", Config{}, 30, 60},
 		{"zero threshold defaults to 30", Config{Threshold: 0, Window: 120}, 30, 120},

@@ -19,6 +19,8 @@ func (m *mockProgressRateLimiter) Allow(ip string) (bool, error) {
 	return m.allowResult, m.allowErr
 }
 
+const msgErrCodeFmt = "errCode: got %q, want %q"
+
 func TestCheckProgressRateLimitNilLimiter(t *testing.T) {
 	orig := progressLimiter
 	progressLimiter = nil
@@ -64,7 +66,7 @@ func TestCheckProgressRateLimitDenied(t *testing.T) {
 		t.Fatal("expected failed result when denied")
 	}
 	if fr.errCode != errTooManyRequest {
-		t.Errorf("errCode: got %q, want %q", fr.errCode, errTooManyRequest)
+		t.Errorf(msgErrCodeFmt, fr.errCode, errTooManyRequest)
 	}
 	if fr.statusCode != 400 {
 		t.Errorf("statusCode: got %d, want 400", fr.statusCode)
@@ -84,7 +86,7 @@ func TestCheckProgressRateLimitLimiterError(t *testing.T) {
 		t.Fatal("expected failed result when limiter errors (fail-closed)")
 	}
 	if fr.errCode != errTooManyRequest {
-		t.Errorf("errCode: got %q, want %q", fr.errCode, errTooManyRequest)
+		t.Errorf(msgErrCodeFmt, fr.errCode, errTooManyRequest)
 	}
 }
 
@@ -101,7 +103,7 @@ func TestCheckProgressRateLimitNoIPHeader(t *testing.T) {
 		t.Fatal("expected failed result when IP cannot be fetched")
 	}
 	if fr.errCode != errCanNotFetchClientIP {
-		t.Errorf("errCode: got %q, want %q", fr.errCode, errCanNotFetchClientIP)
+		t.Errorf(msgErrCodeFmt, fr.errCode, errCanNotFetchClientIP)
 	}
 	if mock.called {
 		t.Error("Allow should not be called when IP is missing")

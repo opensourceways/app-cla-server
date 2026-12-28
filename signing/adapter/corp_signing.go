@@ -297,17 +297,32 @@ func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, ver
 // surfaced via toModelError so that database/internal errors map to
 // ErrSystemError (HTTP 500) and are masked by the response layer, avoiding
 // leakage of internal details to the anonymous caller.
-func (adapter *corpSigningAdatper) FindProgressByEmail(email string) (interface{}, models.IModelError) {
+func (adapter *corpSigningAdatper) FindProgressByEmail(email, code string) (interface{}, models.IModelError) {
 	if _, err := dp.NewEmailAddr(email); err != nil {
 		return nil, errBadRequestParameter(err)
 	}
 
-	v, err := adapter.s.FindProgressByEmail(email)
+	v, err := adapter.s.FindProgressByEmail(email, code)
 	if err != nil {
 		return nil, toModelError(err)
 	}
 
 	return v, nil
+}
+
+// SendProgressQueryCode generates a one-time verification code so the
+// applicant can query their own progress; the caller emails the code.
+func (adapter *corpSigningAdatper) SendProgressQueryCode(email string) (string, models.IModelError) {
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		return "", errBadRequestParameter(err)
+	}
+
+	code, err := adapter.s.SendProgressQueryCode(email)
+	if err != nil {
+		return "", toModelError(err)
+	}
+
+	return code, nil
 }
 
 func getAllSigningInfo(

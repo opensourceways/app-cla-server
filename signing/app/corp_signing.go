@@ -52,7 +52,8 @@ type CorpSigningService interface {
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
 	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
-	FindProgressByEmail(email string) ([]CorpSigningProgressDTO, error)
+	FindProgressByEmail(email, code string) ([]CorpSigningProgressDTO, error)
+	SendProgressQueryCode(email string) (string, error)
 }
 
 type corpSigningService struct {
@@ -599,9 +600,27 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 // It performs no permission check: the endpoint is intentionally anonymous
 // and the email itself is the only authorization key. Rejection reasons are
 // included because the caller is by construction the applicant.
-func (s *corpSigningService) FindProgressByEmail(email string) ([]CorpSigningProgressDTO, error) {
+// SendProgressQueryCode creates and returns a one-time verification code
+// for querying the corp signing progress of the given email, rate limited
+// by the standard verification-code interval.
+func (s *corpSigningService) SendProgressQueryCode(email string) (string, error) {
+	e, err := dp.NewEmailAddr(email)
+	if err != nil {
+		return "", err
+	}
+
+	return s.vc.newCodeIfItCan(&cmdToCreateCodeForProgressQuery{EmailAddr: e}, s.interval)
+}
+
+func (s *corpSigningService) FindProgressByEmail(email, code string) ([]CorpSigningProgressDTO, error) {
 	emailAddr, err := dp.NewEmailAddr(email)
 	if err != nil {
+		return nil, err
+	}
+
+	// the code proves the caller controls the queried mailbox, without
+	// requiring a platform account; it is consumed on use
+	if err := s.vc.validate(&cmdToCreateCodeForProgressQuery{EmailAddr: emailAddr}, code); err != nil {
 		return nil, err
 	}
 

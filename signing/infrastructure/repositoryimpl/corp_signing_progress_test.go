@@ -143,30 +143,35 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 		t.Fatalf("result count: got %d, want 2", len(v))
 	}
 
-	if v[0].Corp.Name.CorpName() != testProgressCorpName {
-		t.Errorf("v[0].CorpName = %q, want ACME Corp", v[0].Corp.Name.CorpName())
+	// results are sorted by date descending: the newer pending application
+	// comes first
+	if v[0].Corp.Name.CorpName() != "Example Ltd" {
+		t.Errorf("v[0].CorpName = %q, want Example Ltd", v[0].Corp.Name.CorpName())
 	}
-	if v[0].ApprovalStatus != domain.ApprovalStatusRejected {
-		t.Errorf("v[0].ApprovalStatus = %q, want %q", v[0].ApprovalStatus, domain.ApprovalStatusRejected)
+	if v[0].Date != "2026-02-01" {
+		t.Errorf("v[0].Date = %q, want 2026-02-01", v[0].Date)
 	}
-	if v[0].RejectionReason != "missing signature" {
-		t.Errorf("v[0].RejectionReason = %q, want missing signature", v[0].RejectionReason)
+	if v[0].ApprovalStatus != domain.ApprovalStatusPending {
+		t.Errorf("v[0].ApprovalStatus = %q, want %q", v[0].ApprovalStatus, domain.ApprovalStatusPending)
 	}
-	if v[0].Link.Id != testProgressLinkA {
-		t.Errorf("v[0].LinkId = %q, want link-a", v[0].Link.Id)
+	if v[0].Link.Id != testProgressLinkB {
+		t.Errorf("v[0].LinkId = %q, want link-b", v[0].Link.Id)
 	}
 
-	if v[1].Corp.Name.CorpName() != "Example Ltd" {
-		t.Errorf("v[1].CorpName = %q, want Example Ltd", v[1].Corp.Name.CorpName())
+	if v[1].Corp.Name.CorpName() != testProgressCorpName {
+		t.Errorf("v[1].CorpName = %q, want ACME Corp", v[1].Corp.Name.CorpName())
 	}
-	if v[1].ApprovalStatus != domain.ApprovalStatusPending {
-		t.Errorf("v[1].ApprovalStatus = %q, want %q", v[1].ApprovalStatus, domain.ApprovalStatusPending)
+	if v[1].Date != "2026-01-15" {
+		t.Errorf("v[1].Date = %q, want 2026-01-15", v[1].Date)
 	}
-	if v[1].RejectionReason != "" {
-		t.Errorf("v[1].RejectionReason = %q, want empty", v[1].RejectionReason)
+	if v[1].ApprovalStatus != domain.ApprovalStatusRejected {
+		t.Errorf("v[1].ApprovalStatus = %q, want %q", v[1].ApprovalStatus, domain.ApprovalStatusRejected)
 	}
-	if v[1].Link.Id != testProgressLinkB {
-		t.Errorf("v[1].LinkId = %q, want link-b", v[1].Link.Id)
+	if v[1].RejectionReason != "missing signature" {
+		t.Errorf("v[1].RejectionReason = %q, want missing signature", v[1].RejectionReason)
+	}
+	if v[1].Link.Id != testProgressLinkA {
+		t.Errorf("v[1].LinkId = %q, want link-a", v[1].Link.Id)
 	}
 }
 

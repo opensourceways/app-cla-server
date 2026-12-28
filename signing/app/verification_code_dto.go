@@ -14,6 +14,7 @@ const (
 	vcTypeSMTPEmail         = "smtp email"
 	vcTypeEmailDomain       = "email domain"
 	vcTypePasswordRetrieval = "password retrieval"
+	vcTypeProgressQuery     = "progress query"
 )
 
 type vcPurpose interface {
@@ -35,6 +36,15 @@ func (cmd *CmdToCreateVerificationCode) genPurpose(codeType string) (dp.Purpose,
 
 // cmdToCreateCodeForCorpSigning
 type cmdToCreateCodeForCorpSigning CmdToCreateVerificationCode
+
+// cmdToCreateCodeForProgressQuery backs the verification code sent to an
+// applicant before they can query their corp signing progress. The purpose
+// key spans only the type and email, since the query is cross-link.
+type cmdToCreateCodeForProgressQuery CmdToCreateVerificationCode
+
+func (cmd *cmdToCreateCodeForProgressQuery) purpose() (dp.Purpose, error) {
+	return (*CmdToCreateVerificationCode)(cmd).genPurpose(vcTypeProgressQuery)
+}
 
 func (cmd *cmdToCreateCodeForCorpSigning) purpose() (dp.Purpose, error) {
 	return (*CmdToCreateVerificationCode)(cmd).genPurpose(vcTypeCorp)

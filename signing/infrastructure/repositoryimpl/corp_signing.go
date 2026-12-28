@@ -2,6 +2,7 @@ package repositoryimpl
 
 import (
 	"regexp"
+	"sort"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -574,6 +575,11 @@ func (impl *corpSigning) FindProgressByEmail(email dp.EmailAddr) ([]repository.C
 	if err := impl.dao.GetDocs(filter, project, &dos); err != nil {
 		return nil, err
 	}
+
+	// newest applications first, so the response order is stable
+	sort.Slice(dos, func(i, j int) bool {
+		return dos[i].Date > dos[j].Date
+	})
 
 	v := make([]repository.CorpSigningSummary, len(dos))
 	for i := range dos {

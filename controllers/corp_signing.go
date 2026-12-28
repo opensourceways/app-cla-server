@@ -464,12 +464,74 @@ func (ctl *CorporationSigningController) GetProgress() {
 		return
 	}
 
-	r, merr := models.FindCorpSigningProgress(email)
+	// a one-time verification code proves the caller controls the queried
+	// mailbox, keeping the endpoint anonymous without opening it to anyone
+	code := ctl.GetString("code")
+	if code == "" {
+		ctl.sendFailedResultAsResp(newFailedApiResult(
+			400, errParsingApiBody,
+			fmt.Errorf("missing required query parameter: code"),
+		), action)
+		return
+	}
+
+	r, merr := models.FindCorpSigningProgress(email, code)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 	} else {
 		ctl.sendSuccessResp(action, r)
 	}
+}
+
+// @Title SendProgressCode
+// @Description send a one-time verification code to an email before querying its corp signing progress
+// @Tags CorpSigning
+// @Accept json
+// @Param  email    path  string  true  "applicant email"
+// @Param  language query string  false "language of the code email (zh/en)"
+// @Success 201 {object} controllers.respData
+// @Failure 400 too_many_request:          IP triggered rate limiting
+// @Failure 400 error_parsing_api_body:    invalid email
+// @Failure 500 system_error:              system error
+// @router /progress-code/:email [post]
+func (ctl *CorporationSigningController) SendProgressCode() {
+	action := "send verification code for progress query"
+
+	if fr := ctl.checkVCRateLimit(); fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	email := ctl.GetString(":email")
+
+	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
+		"action", action, "email", util.MaskEmail(email))
+
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		ctl.sendFailedResultAsResp(newFailedApiResult(400, errParsingApiBody, err), action)
+		return
+	}
+
+	code, merr := models.VCOfProgressQuery(email)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	ctl.sendSuccessResp(action, "successfully")
+
+	sendEmailToIndividual(
+		email, &models.OrgInfo{
+			OrgEmail:         config.CLAEmailAddr,
+			OrgEmailPlatform: config.CLAEmailPlatform,
+		},
+		&emailtmpl.VerificationCode{
+			Lang:       ctl.GetString("language"),
+			Email:      email,
+			ProjectURL: config.CLAPlatformURL,
+			Code:       code,
+		},
+	)
 }
 
 // @Title DownloadDiffPDF

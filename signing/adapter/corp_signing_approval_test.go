@@ -26,7 +26,8 @@ type mockCorpSigningService struct {
 	lastUserId             string
 	lastCsId               string
 	lastVersion            int
-	findProgressByEmailFn  func(email string) ([]app.CorpSigningProgressDTO, error)
+	findProgressByEmailFn  func(email, code string) ([]app.CorpSigningProgressDTO, error)
+	sendProgressCodeFn     func(email string) (string, error)
 	findProgressByEmailArg string
 	findProgressByEmailErr error
 }
@@ -90,10 +91,18 @@ func (m *mockCorpSigningService) UpdateApprovalStatus(userId, csId string, versi
 	return m.updateApprovalErr
 }
 
-func (m *mockCorpSigningService) FindProgressByEmail(email string) ([]app.CorpSigningProgressDTO, error) {
+func (m *mockCorpSigningService) SendProgressQueryCode(email string) (string, error) {
+	if m.sendProgressCodeFn != nil {
+		return m.sendProgressCodeFn(email)
+	}
+
+	return "code", nil
+}
+
+func (m *mockCorpSigningService) FindProgressByEmail(email, code string) ([]app.CorpSigningProgressDTO, error) {
 	m.findProgressByEmailArg = email
 	if m.findProgressByEmailFn != nil {
-		return m.findProgressByEmailFn(email)
+		return m.findProgressByEmailFn(email, code)
 	}
 	if m.findProgressByEmailErr != nil {
 		return nil, m.findProgressByEmailErr

@@ -15,7 +15,7 @@ func TestAdapterFindProgressByEmailInvalidEmail(t *testing.T) {
 	svc := &mockCorpSigningService{}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	_, merr := adapter.FindProgressByEmail("not-an-email")
+	_, merr := adapter.FindProgressByEmail("not-an-email", "code")
 	if merr == nil {
 		t.Fatal("expected error for invalid email, got nil")
 	}
@@ -34,7 +34,7 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	_, merr := adapter.FindProgressByEmail(testProgressApplicantEmail)
+	_, merr := adapter.FindProgressByEmail(testProgressApplicantEmail, "code")
 	if merr == nil {
 		t.Fatal("expected error when service fails, got nil")
 	}
@@ -48,7 +48,7 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 
 func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 	svc := &mockCorpSigningService{
-		findProgressByEmailFn: func(email string) ([]app.CorpSigningProgressDTO, error) {
+		findProgressByEmailFn: func(email, code string) ([]app.CorpSigningProgressDTO, error) {
 			return []app.CorpSigningProgressDTO{
 				{
 					CorpName:        "ACME Corp",
@@ -62,7 +62,7 @@ func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	r, merr := adapter.FindProgressByEmail(testProgressApplicantEmail)
+	r, merr := adapter.FindProgressByEmail(testProgressApplicantEmail, "code")
 	if merr != nil {
 		t.Fatalf("unexpected error: %v", merr)
 	}
@@ -87,13 +87,13 @@ func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 
 func TestAdapterFindProgressByEmailEmptyResult(t *testing.T) {
 	svc := &mockCorpSigningService{
-		findProgressByEmailFn: func(email string) ([]app.CorpSigningProgressDTO, error) {
+		findProgressByEmailFn: func(email, code string) ([]app.CorpSigningProgressDTO, error) {
 			return []app.CorpSigningProgressDTO{}, nil
 		},
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	r, merr := adapter.FindProgressByEmail("nobody@example.com")
+	r, merr := adapter.FindProgressByEmail("nobody@example.com", "code")
 	if merr != nil {
 		t.Fatalf("unexpected error: %v", merr)
 	}

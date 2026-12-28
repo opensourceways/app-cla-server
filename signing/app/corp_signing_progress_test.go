@@ -37,9 +37,9 @@ const (
 
 func TestFindProgressByEmailInvalidEmail(t *testing.T) {
 	repo := &fakeCorpSigningRepoForProgress{}
-	s := &corpSigningService{repo: repo}
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
 
-	if _, err := s.FindProgressByEmail("not-an-email"); err == nil {
+	if _, err := s.FindProgressByEmail("not-an-email", "code"); err == nil {
 		t.Error("FindProgressByEmail should reject an invalid email")
 	}
 
@@ -70,9 +70,9 @@ func TestFindProgressByEmailMapsDTOs(t *testing.T) {
 		},
 	}
 
-	s := &corpSigningService{repo: repo}
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
 
-	r, err := s.FindProgressByEmail(testProgressApplicantEmail)
+	r, err := s.FindProgressByEmail(testProgressApplicantEmail, "code")
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
@@ -123,9 +123,9 @@ func TestFindProgressByEmailInfersApprovedForLegacyData(t *testing.T) {
 		},
 	}
 
-	s := &corpSigningService{repo: repo}
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
 
-	r, err := s.FindProgressByEmail(testProgressApplicantEmail)
+	r, err := s.FindProgressByEmail(testProgressApplicantEmail, "code")
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
@@ -145,9 +145,9 @@ func TestFindProgressByEmailEmptyResult(t *testing.T) {
 		},
 	}
 
-	s := &corpSigningService{repo: repo}
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
 
-	r, err := s.FindProgressByEmail("nobody@example.com")
+	r, err := s.FindProgressByEmail("nobody@example.com", "code")
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
@@ -163,9 +163,9 @@ func TestFindProgressByEmailRepoError(t *testing.T) {
 		},
 	}
 
-	s := &corpSigningService{repo: repo}
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
 
-	if _, err := s.FindProgressByEmail(testProgressApplicantEmail); err == nil {
+	if _, err := s.FindProgressByEmail(testProgressApplicantEmail, "code"); err == nil {
 		t.Error("FindProgressByEmail should propagate repo error")
 	}
 }
@@ -180,14 +180,59 @@ func TestFindProgressByEmailPassesEmailToRepo(t *testing.T) {
 		},
 	}
 
-	s := &corpSigningService{repo: repo}
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
 
-	if _, err := s.FindProgressByEmail(testProgressApplicantEmail); err != nil {
+	if _, err := s.FindProgressByEmail(testProgressApplicantEmail, "code"); err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
 
 	if repo.findProgressByEmailCalledWith.email == nil ||
 		repo.findProgressByEmailCalledWith.email.EmailAddr() != testProgressApplicantEmail {
 		t.Error("repo.FindProgressByEmail was not called with the validated email")
+	}
+}
+
+func TestFindProgressByEmailWrongCodeRejected(t *testing.T) {
+	repo := &fakeCorpSigningRepoForProgress{
+		findProgressByEmailFn: func(email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
+			return nil, nil
+		},
+	}
+
+	s := &corpSigningService{
+		repo: repo,
+		vc:   verificationCodeService{&fakeVCService{verifyErr: domain.NewDomainError(domain.ErrorCodeVerificationCodeWrong)}},
+	}
+
+	_, err := s.FindProgressByEmail(testProgressApplicantEmail, "bad-code")
+	if err == nil {
+		t.Fatal("FindProgressByEmail should reject a wrong verification code")
+	}
+	if !domain.IsErrorOf(err, domain.ErrorCodeVerificationCodeWrong) {
+		t.Errorf("expected error code %q, got %v", domain.ErrorCodeVerificationCodeWrong, err)
+	}
+	if repo.findProgressByEmailCalledWith.email != nil {
+		t.Error("repo should not be queried when the code is wrong")
+	}
+}
+
+func TestSendProgressQueryCode(t *testing.T) {
+	svc := &fakeVCService{}
+	s := &corpSigningService{vc: verificationCodeService{svc}}
+
+	code, err := s.SendProgressQueryCode(testProgressApplicantEmail)
+	if err != nil {
+		t.Fatalf("SendProgressQueryCode: unexpected error %v", err)
+	}
+	if code == "" {
+		t.Error("SendProgressQueryCode should return a code")
+	}
+}
+
+func TestSendProgressQueryCodeInvalidEmail(t *testing.T) {
+	s := &corpSigningService{vc: verificationCodeService{&fakeVCService{}}}
+
+	if _, err := s.SendProgressQueryCode("not-an-email"); err == nil {
+		t.Error("SendProgressQueryCode should reject an invalid email")
 	}
 }

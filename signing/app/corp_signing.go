@@ -52,6 +52,8 @@ type CorpSigningService interface {
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
 	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
+	FindProgressByEmail(linkId, email, code string) ([]CorpSigningProgressDTO, error)
+	SendProgressQueryCode(linkId, email string) (string, error)
 }
 
 type corpSigningService struct {
@@ -591,6 +593,55 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 	}
 
 	return nil
+}
+
+// FindProgressByEmail returns the approval progress of every corp signing
+// application the given email has submitted, across all community links.
+// It performs no permission check: the endpoint is intentionally anonymous
+// and the email itself is the only authorization key. Rejection reasons are
+// included because the caller is by construction the applicant.
+// SendProgressQueryCode creates and returns a one-time verification code
+// for querying the corp signing progress of the given email in the given
+// community, rate limited by the standard verification-code interval.
+func (s *corpSigningService) SendProgressQueryCode(linkId, email string) (string, error) {
+	e, err := dp.NewEmailAddr(email)
+	if err != nil {
+		return "", err
+	}
+
+	return s.vc.newCodeIfItCan(&cmdToCreateCodeForProgressQuery{Id: linkId, EmailAddr: e}, s.interval)
+}
+
+func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) ([]CorpSigningProgressDTO, error) {
+	emailAddr, err := dp.NewEmailAddr(email)
+	if err != nil {
+		return nil, err
+	}
+
+	// the code proves the caller controls the queried mailbox, without
+	// requiring a platform account; it is consumed on use and is bound to
+	// the community it was requested for
+	if err := s.vc.validate(&cmdToCreateCodeForProgressQuery{Id: linkId, EmailAddr: emailAddr}, code); err != nil {
+		return nil, err
+	}
+
+	// reuse FindByEmail: an applicant has at most one application per
+	// community (enforced by the signing flow's uniqueness filter)
+	cs, found, err := s.repo.FindByEmail(linkId, emailAddr)
+	if err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return nil, nil
+	}
+
+	return []CorpSigningProgressDTO{{
+		CorpName:        cs.Corp.Name.CorpName(),
+		Date:            cs.Date,
+		ApprovalStatus:  domain.InferApprovalStatus(cs.ApprovalStatus, cs.Admin.IsEmpty()),
+		RejectionReason: cs.RejectionReason,
+	}}, nil
 }
 
 func (s *corpSigningService) notifyRejectionToApplicant(cs *domain.CorpSigning, reason string) {

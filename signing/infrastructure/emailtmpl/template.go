@@ -19,6 +19,7 @@ const (
 	TmplEmployeeSigning       = "employee signing"
 	TmplNotifyingManager      = "notifying manager"
 	TmplVerificationCode      = "verification code"
+	TmplProgressQueryCode     = "progress query code"
 	TmplAddingCorpEmailDomain = "adding corp email domain"
 	TmplAddingCorpAdmin       = "adding corp admin"
 	TmplAddingCorpManager     = "adding corp manager"
@@ -53,6 +54,7 @@ var tmplFiles = map[string]string{
 	TmplEmployeeSigning:       "employee-signing.tmpl",
 	TmplNotifyingManager:      "notifying-corp-manager.tmpl",
 	TmplVerificationCode:      "verification-code.tmpl",
+	TmplProgressQueryCode:     "progress-query-code.tmpl",
 	TmplAddingCorpEmailDomain: "adding-corp-email-domain.tmpl",
 	TmplAddingCorpAdmin:       "adding-corp-admin.tmpl",
 	TmplAddingCorpManager:     "adding-corp-manager.tmpl",
@@ -176,6 +178,20 @@ type VerificationCode struct {
 
 func (data *VerificationCode) GenEmailMsg() (EmailMessage, error) {
 	return genEmailMsg(TmplVerificationCode, data.Lang, data)
+}
+
+// ProgressQueryCode is the email carrying the one-time verification code
+// used to query corp signing application progress.
+type ProgressQueryCode struct {
+	Lang       string
+	Email      string
+	Org        string
+	Code       string
+	ProjectURL string
+}
+
+func (data *ProgressQueryCode) GenEmailMsg() (EmailMessage, error) {
+	return genEmailMsg(TmplProgressQueryCode, data.Lang, data)
 }
 
 type AddingCorpEmailDomain struct {

@@ -290,6 +290,41 @@ func (adapter *corpSigningAdatper) UpdateApprovalStatus(userId, csId string, ver
 	return nil
 }
 
+// FindProgressByEmail validates the email at the adapter boundary and
+// delegates to the app service. An invalid email yields
+// errBadRequestParameter (HTTP 400), matching the convention used by other
+// adapter methods that accept user-provided params. Any service error is
+// surfaced via toModelError so that database/internal errors map to
+// ErrSystemError (HTTP 500) and are masked by the response layer, avoiding
+// leakage of internal details to the anonymous caller.
+func (adapter *corpSigningAdatper) FindProgressByEmail(linkId, email, code string) (interface{}, models.IModelError) {
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		return nil, errBadRequestParameter(err)
+	}
+
+	v, err := adapter.s.FindProgressByEmail(linkId, email, code)
+	if err != nil {
+		return nil, toModelError(err)
+	}
+
+	return v, nil
+}
+
+// SendProgressQueryCode generates a one-time verification code so the
+// applicant can query their own progress; the caller emails the code.
+func (adapter *corpSigningAdatper) SendProgressQueryCode(linkId, email string) (string, models.IModelError) {
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		return "", errBadRequestParameter(err)
+	}
+
+	code, err := adapter.s.SendProgressQueryCode(linkId, email)
+	if err != nil {
+		return "", toModelError(err)
+	}
+
+	return code, nil
+}
+
 func getAllSigningInfo(
 	input models.TypeSigningInfo, fields []models.CLAField, t dp.CLAType, l dp.Language,
 ) (domain.AllSingingInfo, error) {

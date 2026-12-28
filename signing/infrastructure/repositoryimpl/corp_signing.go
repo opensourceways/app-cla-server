@@ -24,6 +24,10 @@ func CorpSigningIndexes() []mongo.IndexModel {
 		// Compound index to support FindPage's $match(link_id) + $sort(date: -1),
 		// so the sort can be served by the index instead of an in-memory sort.
 		{Keys: bson.D{{Key: fieldLinkId, Value: 1}, {Key: fieldDate, Value: -1}}},
+		// Fast lookup by representative email — the public progress-by-email
+		// query endpoint filters by (link_id, rep.email); either this index
+		// or the link_id index can serve it.
+		{Keys: bson.D{{Key: childField(fieldRep, fieldEmail), Value: 1}}},
 	}
 }
 

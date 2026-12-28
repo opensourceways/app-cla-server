@@ -14,8 +14,11 @@ import (
 )
 
 const (
-	headerToken                    = "Token"
-	headerPasswordRetrievalKey     = "Password-Retrieval-Key"
+	headerToken                = "Token"
+	headerPasswordRetrievalKey = "Password-Retrieval-Key"
+
+	routerParamLinkID              = ":link_id"
+	routerParamEmail               = ":email"
 	headerCLAConfirmToken          = "CLA-Confirm-Token"
 	apiAccessController            = "access_controller"
 	fileNameOfUploadingOrgSignatue = "org_signature_file"

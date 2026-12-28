@@ -9,6 +9,7 @@ import (
 	"github.com/opensourceways/app-cla-server/models"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/emailtmpl"
+	"github.com/opensourceways/app-cla-server/util"
 	"github.com/opensourceways/app-cla-server/worker"
 )
 
@@ -17,25 +18,47 @@ type CorporationSigningController struct {
 }
 
 func (ctl *CorporationSigningController) Prepare() {
-	v := ctl.routerPattern()
-	if strings.HasSuffix(v, ":link_id/corps/:email") || ctl.isPostRequest() {
+	if ctl.shouldSkipPermission() {
 		ctl.apiPrepare("")
-	} else {
-		if strings.HasSuffix(v, "/cla/diff") || strings.HasSuffix(v, "/cla/agree") {
-			ctl.apiPrepare(PermissionCorpAdmin)
-		} else if strings.HasSuffix(v, "/auto-approval") {
-			if ctl.isGetRequest() {
-				ctl.apiPrepareWithAC(
-					&accessController{Payload: &acForCorpManagerPayload{}},
-					[]string{PermissionCorpAdmin, PermissionEmployeeManager},
-				)
-			} else {
-				ctl.apiPrepare(PermissionCorpAdmin)
-			}
-		} else {
-			ctl.apiPrepare(PermissionOwnerOfOrg)
-		}
+		return
 	}
+
+	ctl.prepareWithPermission()
+}
+
+func (ctl *CorporationSigningController) shouldSkipPermission() bool {
+	v := ctl.routerPattern()
+	return ctl.isPostRequest() ||
+		strings.HasSuffix(v, ":link_id/corps/:email") ||
+		strings.HasSuffix(v, "progress/:link_id/:email")
+}
+
+func (ctl *CorporationSigningController) prepareWithPermission() {
+	v := ctl.routerPattern()
+
+	if strings.HasSuffix(v, "/cla/diff") || strings.HasSuffix(v, "/cla/agree") {
+		ctl.apiPrepare(PermissionCorpAdmin)
+		return
+	}
+
+	if strings.HasSuffix(v, "/auto-approval") {
+		ctl.prepareAutoApproval()
+		return
+	}
+
+	ctl.apiPrepare(PermissionOwnerOfOrg)
+}
+
+func (ctl *CorporationSigningController) prepareAutoApproval() {
+	if ctl.isGetRequest() {
+		ctl.apiPrepareWithAC(
+			&accessController{Payload: &acForCorpManagerPayload{}},
+			[]string{PermissionCorpAdmin, PermissionEmployeeManager},
+		)
+		return
+	}
+
+	ctl.apiPrepare(PermissionCorpAdmin)
 }
 
 // @Title SendVerificationCode
@@ -47,7 +70,7 @@ func (ctl *CorporationSigningController) Prepare() {
 // @Success 201 {object} controllers.respData
 // @router /:link_id/code [post]
 func (ctl *CorporationSigningController) SendVerificationCode() {
-	linkId := ctl.GetString(":link_id")
+	linkId := ctl.GetString(routerParamLinkID)
 
 	ctl.sendVerificationCodeWhenSigning(
 		linkId,
@@ -76,7 +99,7 @@ func (ctl *CorporationSigningController) SendVerificationCode() {
 // @router /:link_id/ [post]
 func (ctl *CorporationSigningController) Sign() {
 	action := "sign corp CLA"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	var info models.CorporationSigningCreateOption
 	if fr := ctl.fetchInputPayload(&info); fr != nil {
@@ -134,7 +157,7 @@ func (ctl *CorporationSigningController) Sign() {
 // @router /pdf/:link_id [post]
 func (ctl *CorporationSigningController) SignWithPDF() {
 	action := "sign corp CLA with pdf"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	var info models.CorporationSigningCreateOption
 	if fr := ctl.fetchInputPayloadFromFormData(&info); fr != nil {
@@ -261,7 +284,7 @@ func (ctl *CorporationSigningController) ResendCorpSigningEmail() {
 // @router /:link_id [get]
 func (ctl *CorporationSigningController) GetAll() {
 	action := "community manager lists corp signings"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
 	if fr != nil {
@@ -297,7 +320,7 @@ func (ctl *CorporationSigningController) GetAll() {
 // @router /page/:link_id [get]
 func (ctl *CorporationSigningController) GetPage() {
 	action := "community manager lists page corp signings"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 	page, pageErr := ctl.GetInt("page", 1)
 	if pageErr != nil {
 		ctl.sendModelErrorAsResp(models.NewModelError(models.ErrSystemError, pageErr), action)
@@ -342,7 +365,7 @@ func (ctl *CorporationSigningController) GetPage() {
 // @router /export/:link_id [get]
 func (ctl *CorporationSigningController) ExportCSV() {
 	action := "community manager exports corp signings as csv"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 	adminAdded, _ := ctl.GetBool("admin_added", false)
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
@@ -403,13 +426,121 @@ func (ctl *CorporationSigningController) GetCorpInfo() {
 	action := "get corporation info"
 
 	r, merr := models.FindCorpSummary(
-		ctl.GetString(":link_id"), ctl.GetString(":email"),
+		ctl.GetString(routerParamLinkID), ctl.GetString(routerParamEmail),
 	)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 	} else {
 		ctl.sendSuccessResp(action, r)
 	}
+}
+
+// @Title GetProgress
+// @Description query the approval progress of corp signing applications by email in the given community (no auth required)
+// @Tags CorpSigning
+// @Accept json
+// @Param  link_id  path  string  true  "link id"
+// @Param  email    path  string  true  "applicant email"
+// @Param  code     query string  true  "one-time verification code"
+// @Success 200 {object} controllers.respData
+// @Failure 400 error_parsing_api_body:     the email is invalid or the code is missing
+// @Failure 400 too_many_request:           IP triggered rate limiting
+// @Failure 400 missing_url_path_parameter: missing path parameter
+// @Failure 500 system_error:               system error
+// @router /progress/:link_id/:email [get]
+func (ctl *CorporationSigningController) GetProgress() {
+	action := "query corp signing progress"
+
+	if fr := ctl.checkProgressRateLimit(); fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	linkId := ctl.GetString(routerParamLinkID)
+	email := ctl.GetString(routerParamEmail)
+
+	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
+		"action", action, "email", util.MaskEmail(email))
+
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		ctl.sendFailedResultAsResp(newFailedApiResult(400, errParsingApiBody, err), action)
+		return
+	}
+
+	// a one-time verification code proves the caller controls the queried
+	// mailbox, keeping the endpoint anonymous without opening it to anyone
+	code := ctl.GetString("code")
+	if code == "" {
+		ctl.sendFailedResultAsResp(newFailedApiResult(
+			400, errParsingApiBody,
+			fmt.Errorf("missing required query parameter: code"),
+		), action)
+		return
+	}
+
+	r, merr := models.FindCorpSigningProgress(linkId, email, code)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+	} else {
+		ctl.sendSuccessResp(action, r)
+	}
+}
+
+// @Title SendProgressCode
+// @Description send a one-time verification code to an email before querying its corp signing progress in the given community
+// @Tags CorpSigning
+// @Accept json
+// @Param  link_id  path  string  true  "link id"
+// @Param  email    path  string  true  "applicant email"
+// @Param  language query string  false "language of the code email (zh/en)"
+// @Success 201 {object} controllers.respData
+// @Failure 400 too_many_request:          IP triggered rate limiting
+// @Failure 400 error_parsing_api_body:    invalid email
+// @Failure 500 system_error:              system error
+// @router /progress-code/:link_id/:email [post]
+func (ctl *CorporationSigningController) SendProgressCode() {
+	action := "send verification code for progress query"
+
+	if fr := ctl.checkVCRateLimit(); fr != nil {
+		ctl.sendFailedResultAsResp(fr, action)
+		return
+	}
+
+	linkId := ctl.GetString(routerParamLinkID)
+	email := ctl.GetString(routerParamEmail)
+
+	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
+		"action", action, "email", util.MaskEmail(email))
+
+	if _, err := dp.NewEmailAddr(email); err != nil {
+		ctl.sendFailedResultAsResp(newFailedApiResult(400, errParsingApiBody, err), action)
+		return
+	}
+
+	orgInfo, merr := models.GetLink(linkId)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	code, merr := models.VCOfProgressQuery(linkId, email)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	ctl.sendSuccessResp(action, "successfully")
+
+	sendEmailToIndividual(
+		email, &orgInfo,
+		&emailtmpl.ProgressQueryCode{
+			Lang:       ctl.GetString("language"),
+			Email:      email,
+			Org:        orgInfo.OrgAlias,
+			ProjectURL: orgInfo.ProjectURL,
+			Code:       code,
+		},
+	)
 }
 
 // @Title DownloadDiffPDF
@@ -472,7 +603,7 @@ func (ctl *CorporationSigningController) Agree() {
 // @router /{link_id}/{signing_id}/representative [put]
 func (ctl *CorporationSigningController) UpdateRepresentative() {
 	action := "update corporation representative"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 	signingID := ctl.GetString(":signing_id")
 
 	var opt models.RepresentativeUpdateOption
@@ -510,7 +641,7 @@ func (ctl *CorporationSigningController) UpdateRepresentative() {
 // @router /pending/:link_id [get]
 func (ctl *CorporationSigningController) GetPendingAgreements() {
 	action := "community manager lists pending CLA agreements"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
 	if fr != nil {

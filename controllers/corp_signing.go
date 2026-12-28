@@ -70,7 +70,7 @@ func (ctl *CorporationSigningController) prepareAutoApproval() {
 // @Success 201 {object} controllers.respData
 // @router /:link_id/code [post]
 func (ctl *CorporationSigningController) SendVerificationCode() {
-	linkId := ctl.GetString(":link_id")
+	linkId := ctl.GetString(routerParamLinkID)
 
 	ctl.sendVerificationCodeWhenSigning(
 		linkId,
@@ -99,7 +99,7 @@ func (ctl *CorporationSigningController) SendVerificationCode() {
 // @router /:link_id/ [post]
 func (ctl *CorporationSigningController) Sign() {
 	action := "sign corp CLA"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	var info models.CorporationSigningCreateOption
 	if fr := ctl.fetchInputPayload(&info); fr != nil {
@@ -157,7 +157,7 @@ func (ctl *CorporationSigningController) Sign() {
 // @router /pdf/:link_id [post]
 func (ctl *CorporationSigningController) SignWithPDF() {
 	action := "sign corp CLA with pdf"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	var info models.CorporationSigningCreateOption
 	if fr := ctl.fetchInputPayloadFromFormData(&info); fr != nil {
@@ -284,7 +284,7 @@ func (ctl *CorporationSigningController) ResendCorpSigningEmail() {
 // @router /:link_id [get]
 func (ctl *CorporationSigningController) GetAll() {
 	action := "community manager lists corp signings"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
 	if fr != nil {
@@ -320,7 +320,7 @@ func (ctl *CorporationSigningController) GetAll() {
 // @router /page/:link_id [get]
 func (ctl *CorporationSigningController) GetPage() {
 	action := "community manager lists page corp signings"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 	page, pageErr := ctl.GetInt("page", 1)
 	if pageErr != nil {
 		ctl.sendModelErrorAsResp(models.NewModelError(models.ErrSystemError, pageErr), action)
@@ -365,7 +365,7 @@ func (ctl *CorporationSigningController) GetPage() {
 // @router /export/:link_id [get]
 func (ctl *CorporationSigningController) ExportCSV() {
 	action := "community manager exports corp signings as csv"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 	adminAdded, _ := ctl.GetBool("admin_added", false)
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
@@ -426,7 +426,7 @@ func (ctl *CorporationSigningController) GetCorpInfo() {
 	action := "get corporation info"
 
 	r, merr := models.FindCorpSummary(
-		ctl.GetString(":link_id"), ctl.GetString(":email"),
+		ctl.GetString(routerParamLinkID), ctl.GetString(routerParamEmail),
 	)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
@@ -454,7 +454,7 @@ func (ctl *CorporationSigningController) GetProgress() {
 		return
 	}
 
-	email := ctl.GetString(":email")
+	email := ctl.GetString(routerParamEmail)
 
 	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
 		"action", action, "email", util.MaskEmail(email))
@@ -502,7 +502,7 @@ func (ctl *CorporationSigningController) SendProgressCode() {
 		return
 	}
 
-	email := ctl.GetString(":email")
+	email := ctl.GetString(routerParamEmail)
 
 	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
 		"action", action, "email", util.MaskEmail(email))
@@ -594,7 +594,7 @@ func (ctl *CorporationSigningController) Agree() {
 // @router /{link_id}/{signing_id}/representative [put]
 func (ctl *CorporationSigningController) UpdateRepresentative() {
 	action := "update corporation representative"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 	signingID := ctl.GetString(":signing_id")
 
 	var opt models.RepresentativeUpdateOption
@@ -632,7 +632,7 @@ func (ctl *CorporationSigningController) UpdateRepresentative() {
 // @router /pending/:link_id [get]
 func (ctl *CorporationSigningController) GetPendingAgreements() {
 	action := "community manager lists pending CLA agreements"
-	linkID := ctl.GetString(":link_id")
+	linkID := ctl.GetString(routerParamLinkID)
 
 	pl, fr := ctl.tokenPayloadBasedOnCorpManager()
 	if fr != nil {

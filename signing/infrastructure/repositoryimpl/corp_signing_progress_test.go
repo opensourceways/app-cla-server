@@ -13,6 +13,9 @@ import (
 )
 
 const (
+	testProgressDateNew = "2026-02-01"
+	testProgressDateOld = "2026-01-15"
+
 	testProgressApplicantEmail = "applicant@example.com"
 	testProgressLinkA          = "link-a"
 	testProgressLinkB          = "link-b"
@@ -115,7 +118,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 			*dos = []corpSigningDO{
 				{
 					Id:              id1,
-					Date:            "2026-01-15",
+					Date:            testProgressDateOld,
 					LinkId:          testProgressLinkA,
 					ApprovalStatus:  domain.ApprovalStatusRejected,
 					RejectionReason: "missing signature",
@@ -124,7 +127,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 				},
 				{
 					Id:             id2,
-					Date:           "2026-02-01",
+					Date:           testProgressDateNew,
 					LinkId:         testProgressLinkB,
 					ApprovalStatus: domain.ApprovalStatusPending,
 					Corp:           corpDO{Name: "Example Ltd"},
@@ -148,7 +151,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 	if v[0].Corp.Name.CorpName() != "Example Ltd" {
 		t.Errorf("v[0].CorpName = %q, want Example Ltd", v[0].Corp.Name.CorpName())
 	}
-	if v[0].Date != "2026-02-01" {
+	if v[0].Date != testProgressDateNew {
 		t.Errorf("v[0].Date = %q, want 2026-02-01", v[0].Date)
 	}
 	if v[0].ApprovalStatus != domain.ApprovalStatusPending {
@@ -161,7 +164,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 	if v[1].Corp.Name.CorpName() != testProgressCorpName {
 		t.Errorf("v[1].CorpName = %q, want ACME Corp", v[1].Corp.Name.CorpName())
 	}
-	if v[1].Date != "2026-01-15" {
+	if v[1].Date != testProgressDateOld {
 		t.Errorf("v[1].Date = %q, want 2026-01-15", v[1].Date)
 	}
 	if v[1].ApprovalStatus != domain.ApprovalStatusRejected {
@@ -256,7 +259,7 @@ func TestCachedCorpSigningFindProgressByEmailPassThrough(t *testing.T) {
 			dos := result.(*[]corpSigningDO)
 			*dos = []corpSigningDO{{
 				Id:             id,
-				Date:           "2026-01-15",
+				Date:           testProgressDateOld,
 				LinkId:         testProgressLinkA,
 				ApprovalStatus: domain.ApprovalStatusRejected,
 				Corp:           corpDO{Name: testProgressCorpName},

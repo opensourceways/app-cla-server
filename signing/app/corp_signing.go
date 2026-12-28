@@ -52,8 +52,8 @@ type CorpSigningService interface {
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
 	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
-	FindProgressByEmail(email, code string) ([]CorpSigningProgressDTO, error)
-	SendProgressQueryCode(email string) (string, error)
+	FindProgressByEmail(linkId, email, code string) ([]CorpSigningProgressDTO, error)
+	SendProgressQueryCode(linkId, email string) (string, error)
 }
 
 type corpSigningService struct {
@@ -601,30 +601,31 @@ func (s *corpSigningService) UpdateApprovalStatus(userId, csId string, version i
 // and the email itself is the only authorization key. Rejection reasons are
 // included because the caller is by construction the applicant.
 // SendProgressQueryCode creates and returns a one-time verification code
-// for querying the corp signing progress of the given email, rate limited
-// by the standard verification-code interval.
-func (s *corpSigningService) SendProgressQueryCode(email string) (string, error) {
+// for querying the corp signing progress of the given email in the given
+// community, rate limited by the standard verification-code interval.
+func (s *corpSigningService) SendProgressQueryCode(linkId, email string) (string, error) {
 	e, err := dp.NewEmailAddr(email)
 	if err != nil {
 		return "", err
 	}
 
-	return s.vc.newCodeIfItCan(&cmdToCreateCodeForProgressQuery{EmailAddr: e}, s.interval)
+	return s.vc.newCodeIfItCan(&cmdToCreateCodeForProgressQuery{Id: linkId, EmailAddr: e}, s.interval)
 }
 
-func (s *corpSigningService) FindProgressByEmail(email, code string) ([]CorpSigningProgressDTO, error) {
+func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) ([]CorpSigningProgressDTO, error) {
 	emailAddr, err := dp.NewEmailAddr(email)
 	if err != nil {
 		return nil, err
 	}
 
 	// the code proves the caller controls the queried mailbox, without
-	// requiring a platform account; it is consumed on use
-	if err := s.vc.validate(&cmdToCreateCodeForProgressQuery{EmailAddr: emailAddr}, code); err != nil {
+	// requiring a platform account; it is consumed on use and is bound to
+	// the community it was requested for
+	if err := s.vc.validate(&cmdToCreateCodeForProgressQuery{Id: linkId, EmailAddr: emailAddr}, code); err != nil {
 		return nil, err
 	}
 
-	summaries, err := s.repo.FindProgressByEmail(emailAddr)
+	summaries, err := s.repo.FindProgressByEmail(linkId, emailAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -637,7 +638,6 @@ func (s *corpSigningService) FindProgressByEmail(email, code string) ([]CorpSign
 			Date:            item.Date,
 			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
 			RejectionReason: item.RejectionReason,
-			LinkId:          item.Link.Id,
 		}
 	}
 

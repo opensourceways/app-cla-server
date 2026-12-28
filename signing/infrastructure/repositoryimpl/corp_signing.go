@@ -26,7 +26,8 @@ func CorpSigningIndexes() []mongo.IndexModel {
 		// so the sort can be served by the index instead of an in-memory sort.
 		{Keys: bson.D{{Key: fieldLinkId, Value: 1}, {Key: fieldDate, Value: -1}}},
 		// Fast lookup by representative email — the public progress-by-email
-		// query endpoint scans corp_signing by rep.email across all links.
+		// query endpoint filters by (link_id, rep.email); either this index
+		// or the link_id index can serve it.
 		{Keys: bson.D{{Key: childField(fieldRep, fieldEmail), Value: 1}}},
 	}
 }
@@ -556,8 +557,9 @@ func (impl *corpSigning) FindByEmail(linkId string, email dp.EmailAddr) (cs doma
 // the given email, across all community links. It projects only the minimal
 // fields needed by the public progress query (corp name, date, link id,
 // approval status, rejection reason and admin for status inference).
-func (impl *corpSigning) FindProgressByEmail(email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
+func (impl *corpSigning) FindProgressByEmail(linkId string, email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
 	filter := bson.M{
+		fieldLinkId:                      linkId,
 		childField(fieldRep, fieldEmail): email.EmailAddr(),
 	}
 

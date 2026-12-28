@@ -15,7 +15,7 @@ func TestAdapterFindProgressByEmailInvalidEmail(t *testing.T) {
 	svc := &mockCorpSigningService{}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	_, merr := adapter.FindProgressByEmail("not-an-email", "code")
+	_, merr := adapter.FindProgressByEmail(testLinkId, "not-an-email", "code")
 	if merr == nil {
 		t.Fatal("expected error for invalid email, got nil")
 	}
@@ -34,7 +34,7 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	_, merr := adapter.FindProgressByEmail(testProgressApplicantEmail, "code")
+	_, merr := adapter.FindProgressByEmail(testLinkId, testProgressApplicantEmail, "code")
 	if merr == nil {
 		t.Fatal("expected error when service fails, got nil")
 	}
@@ -48,21 +48,20 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 
 func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 	svc := &mockCorpSigningService{
-		findProgressByEmailFn: func(email, code string) ([]app.CorpSigningProgressDTO, error) {
+		findProgressByEmailFn: func(linkId, email, code string) ([]app.CorpSigningProgressDTO, error) {
 			return []app.CorpSigningProgressDTO{
 				{
 					CorpName:        "ACME Corp",
 					Date:            "2026-01-15",
 					ApprovalStatus:  domain.ApprovalStatusRejected,
 					RejectionReason: "missing signature",
-					LinkId:          "link-a",
 				},
 			}, nil
 		},
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	r, merr := adapter.FindProgressByEmail(testProgressApplicantEmail, "code")
+	r, merr := adapter.FindProgressByEmail(testLinkId, testProgressApplicantEmail, "code")
 	if merr != nil {
 		t.Fatalf("unexpected error: %v", merr)
 	}
@@ -87,13 +86,13 @@ func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 
 func TestAdapterFindProgressByEmailEmptyResult(t *testing.T) {
 	svc := &mockCorpSigningService{
-		findProgressByEmailFn: func(email, code string) ([]app.CorpSigningProgressDTO, error) {
+		findProgressByEmailFn: func(linkId, email, code string) ([]app.CorpSigningProgressDTO, error) {
 			return []app.CorpSigningProgressDTO{}, nil
 		},
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
 
-	r, merr := adapter.FindProgressByEmail("nobody@example.com", "code")
+	r, merr := adapter.FindProgressByEmail(testLinkId, "nobody@example.com", "code")
 	if merr != nil {
 		t.Fatalf("unexpected error: %v", merr)
 	}

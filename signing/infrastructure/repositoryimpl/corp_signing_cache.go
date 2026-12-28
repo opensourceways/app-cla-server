@@ -394,8 +394,8 @@ func (c *cachedCorpSigning) FindByEmail(linkId string, email dp.EmailAddr) (doma
 	return c.repo.FindByEmail(linkId, email)
 }
 
-func (c *cachedCorpSigning) FindProgressByEmail(email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
-	return c.repo.FindProgressByEmail(email)
+func (c *cachedCorpSigning) FindProgressByEmail(linkId string, email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
+	return c.repo.FindProgressByEmail(linkId, email)
 }
 
 func (c *cachedCorpSigning) FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error) {

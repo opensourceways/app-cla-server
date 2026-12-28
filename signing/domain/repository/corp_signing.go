@@ -82,5 +82,5 @@ type CorpSigning interface {
 	FindPendingAgreements(linkId string) ([]CorpSigningSummary, error)
 	SetPendingCLAForLink(linkId, newClaId string) error
 
-	FindProgressByEmail(email dp.EmailAddr) ([]CorpSigningSummary, error)
+	FindProgressByEmail(linkId string, email dp.EmailAddr) ([]CorpSigningSummary, error)
 }

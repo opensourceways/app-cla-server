@@ -30,7 +30,7 @@ func (ctl *CorporationSigningController) shouldSkipPermission() bool {
 	v := ctl.routerPattern()
 	return ctl.isPostRequest() ||
 		strings.HasSuffix(v, ":link_id/corps/:email") ||
-		strings.HasSuffix(v, "progress/:email")
+		strings.HasSuffix(v, "progress/:link_id/:email")
 }
 
 func (ctl *CorporationSigningController) prepareWithPermission() {
@@ -436,16 +436,18 @@ func (ctl *CorporationSigningController) GetCorpInfo() {
 }
 
 // @Title GetProgress
-// @Description query the approval progress of corp signing applications by email (no auth required)
+// @Description query the approval progress of corp signing applications by email in the given community (no auth required)
 // @Tags CorpSigning
 // @Accept json
-// @Param  email  path  string  true  "applicant email"
+// @Param  link_id  path  string  true  "link id"
+// @Param  email    path  string  true  "applicant email"
+// @Param  code     query string  true  "one-time verification code"
 // @Success 200 {object} controllers.respData
-// @Failure 400 error_parsing_api_body:     the email is invalid
+// @Failure 400 error_parsing_api_body:     the email is invalid or the code is missing
 // @Failure 400 too_many_request:           IP triggered rate limiting
 // @Failure 400 missing_url_path_parameter: missing path parameter
 // @Failure 500 system_error:               system error
-// @router /progress/:email [get]
+// @router /progress/:link_id/:email [get]
 func (ctl *CorporationSigningController) GetProgress() {
 	action := "query corp signing progress"
 
@@ -454,6 +456,7 @@ func (ctl *CorporationSigningController) GetProgress() {
 		return
 	}
 
+	linkId := ctl.GetString(routerParamLinkID)
 	email := ctl.GetString(routerParamEmail)
 
 	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
@@ -475,7 +478,7 @@ func (ctl *CorporationSigningController) GetProgress() {
 		return
 	}
 
-	r, merr := models.FindCorpSigningProgress(email, code)
+	r, merr := models.FindCorpSigningProgress(linkId, email, code)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 	} else {
@@ -484,16 +487,17 @@ func (ctl *CorporationSigningController) GetProgress() {
 }
 
 // @Title SendProgressCode
-// @Description send a one-time verification code to an email before querying its corp signing progress
+// @Description send a one-time verification code to an email before querying its corp signing progress in the given community
 // @Tags CorpSigning
 // @Accept json
+// @Param  link_id  path  string  true  "link id"
 // @Param  email    path  string  true  "applicant email"
 // @Param  language query string  false "language of the code email (zh/en)"
 // @Success 201 {object} controllers.respData
 // @Failure 400 too_many_request:          IP triggered rate limiting
 // @Failure 400 error_parsing_api_body:    invalid email
 // @Failure 500 system_error:              system error
-// @router /progress-code/:email [post]
+// @router /progress-code/:link_id/:email [post]
 func (ctl *CorporationSigningController) SendProgressCode() {
 	action := "send verification code for progress query"
 
@@ -502,6 +506,7 @@ func (ctl *CorporationSigningController) SendProgressCode() {
 		return
 	}
 
+	linkId := ctl.GetString(routerParamLinkID)
 	email := ctl.GetString(routerParamEmail)
 
 	log.InfoContext(ctl.Ctx.Request.Context(), "api access",
@@ -512,7 +517,13 @@ func (ctl *CorporationSigningController) SendProgressCode() {
 		return
 	}
 
-	code, merr := models.VCOfProgressQuery(email)
+	orgInfo, merr := models.GetLink(linkId)
+	if merr != nil {
+		ctl.sendModelErrorAsResp(merr, action)
+		return
+	}
+
+	code, merr := models.VCOfProgressQuery(linkId, email)
 	if merr != nil {
 		ctl.sendModelErrorAsResp(merr, action)
 		return
@@ -521,14 +532,12 @@ func (ctl *CorporationSigningController) SendProgressCode() {
 	ctl.sendSuccessResp(action, "successfully")
 
 	sendEmailToIndividual(
-		email, &models.OrgInfo{
-			OrgEmail:         config.CLAEmailAddr,
-			OrgEmailPlatform: config.CLAEmailPlatform,
-		},
-		&emailtmpl.VerificationCode{
+		email, &orgInfo,
+		&emailtmpl.ProgressQueryCode{
 			Lang:       ctl.GetString("language"),
 			Email:      email,
-			ProjectURL: config.CLAPlatformURL,
+			Org:        orgInfo.OrgAlias,
+			ProjectURL: orgInfo.ProjectURL,
 			Code:       code,
 		},
 	)

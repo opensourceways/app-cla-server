@@ -86,8 +86,12 @@ func TestFindProgressByEmailFilterAndProjection(t *testing.T) {
 
 	emailAddr := dp.CreateEmailAddr(testProgressApplicantEmail)
 
-	if _, err := impl.FindProgressByEmail(emailAddr); err != nil {
+	if _, err := impl.FindProgressByEmail(testProgressLinkA, emailAddr); err != nil {
 		t.Fatalf(msgFindProgressErr, err)
+	}
+
+	if gotFilter[fieldLinkId] != testProgressLinkA {
+		t.Errorf("filter %s = %v, want %s", fieldLinkId, gotFilter[fieldLinkId], testProgressLinkA)
 	}
 
 	repEmailField := childField(fieldRep, fieldEmail)
@@ -138,7 +142,7 @@ func TestFindProgressByEmailReturnsSummaries(t *testing.T) {
 		},
 	})
 
-	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr(testProgressApplicantEmail))
+	v, err := impl.FindProgressByEmail(testProgressLinkA, dp.CreateEmailAddr(testProgressApplicantEmail))
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
@@ -187,7 +191,7 @@ func TestFindProgressByEmailEmptyResult(t *testing.T) {
 		},
 	})
 
-	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr("nobody@example.com"))
+	v, err := impl.FindProgressByEmail(testProgressLinkA, dp.CreateEmailAddr("nobody@example.com"))
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
@@ -203,7 +207,7 @@ func TestFindProgressByEmailPropagatesDaoError(t *testing.T) {
 		},
 	})
 
-	if _, err := impl.FindProgressByEmail(dp.CreateEmailAddr("x@example.com")); err == nil {
+	if _, err := impl.FindProgressByEmail(testProgressLinkA, dp.CreateEmailAddr("x@example.com")); err == nil {
 		t.Error("FindProgressByEmail should propagate the dao error")
 	}
 }
@@ -231,7 +235,7 @@ func TestFindProgressByEmailLegacyEmptyStatusInferredApproved(t *testing.T) {
 		},
 	})
 
-	v, err := impl.FindProgressByEmail(dp.CreateEmailAddr(testProgressApplicantEmail))
+	v, err := impl.FindProgressByEmail(testProgressLinkA, dp.CreateEmailAddr(testProgressApplicantEmail))
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
@@ -270,7 +274,7 @@ func TestCachedCorpSigningFindProgressByEmailPassThrough(t *testing.T) {
 
 	c := NewCachedCorpSigning(dao, newFakeCacheDAOWithKeys(nil))
 
-	v, err := c.FindProgressByEmail(dp.CreateEmailAddr(testProgressApplicantEmail))
+	v, err := c.FindProgressByEmail(testProgressLinkA, dp.CreateEmailAddr(testProgressApplicantEmail))
 	if err != nil {
 		t.Fatalf("cached FindProgressByEmail: unexpected error %v", err)
 	}
@@ -291,7 +295,7 @@ func TestCachedCorpSigningFindProgressByEmailPropagatesError(t *testing.T) {
 
 	c := NewCachedCorpSigning(dao, newFakeCacheDAOWithKeys(nil))
 
-	if _, err := c.FindProgressByEmail(dp.CreateEmailAddr("x@example.com")); err == nil {
+	if _, err := c.FindProgressByEmail(testProgressLinkA, dp.CreateEmailAddr("x@example.com")); err == nil {
 		t.Error("cached FindProgressByEmail should propagate the dao error")
 	}
 }

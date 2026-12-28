@@ -34,8 +34,8 @@ type corpSigningAdapter interface {
 	GetAutoApproval(csId string) (bool, IModelError)
 	UpdateAutoApproval(csId string, enabled bool) IModelError
 	UpdateApprovalStatus(userId, csId string, version int, status, reason string) IModelError
-	FindProgressByEmail(email, code string) (interface{}, IModelError)
-	SendProgressQueryCode(email string) (string, IModelError)
+	FindProgressByEmail(linkId, email, code string) (interface{}, IModelError)
+	SendProgressQueryCode(linkId, email string) (string, IModelError)
 }
 
 func RegisterCorpSigningAdapter(a corpSigningAdapter) {

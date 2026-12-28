@@ -1,0 +1,10 @@
+{{define "subject"}}Verification code for querying CLA application progress - project: "{{.Org}}"{{end}}
+{{define "body"}}Dear user,
+
+You are querying the progress of the corporation CLA application you submitted to the project[1] of "{{.Org}}" from {{.Email}}. To view the progress, please use the following verification code on the progress query page:
+
+{{.Code}}
+
+Have any questions or need help? Just reply to this email and the {{.Org}} Community Support Team will help you sort it out.
+
+[1]. {{.ProjectURL}}{{end}}

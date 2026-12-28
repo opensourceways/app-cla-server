@@ -81,6 +81,4 @@ type CorpSigning interface {
 	UpdateApprovalStatus(cs *domain.CorpSigning) error
 	FindPendingAgreements(linkId string) ([]CorpSigningSummary, error)
 	SetPendingCLAForLink(linkId, newClaId string) error
-
-	FindProgressByEmail(linkId string, email dp.EmailAddr) ([]CorpSigningSummary, error)
 }

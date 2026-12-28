@@ -625,23 +625,23 @@ func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) ([]
 		return nil, err
 	}
 
-	summaries, err := s.repo.FindProgressByEmail(linkId, emailAddr)
+	// reuse FindByEmail: an applicant has at most one application per
+	// community (enforced by the signing flow's uniqueness filter)
+	cs, found, err := s.repo.FindByEmail(linkId, emailAddr)
 	if err != nil {
 		return nil, err
 	}
 
-	r := make([]CorpSigningProgressDTO, len(summaries))
-	for i := range summaries {
-		item := &summaries[i]
-		r[i] = CorpSigningProgressDTO{
-			CorpName:        item.Corp.Name.CorpName(),
-			Date:            item.Date,
-			ApprovalStatus:  domain.InferApprovalStatus(item.ApprovalStatus, item.Admin.IsEmpty()),
-			RejectionReason: item.RejectionReason,
-		}
+	if !found {
+		return nil, nil
 	}
 
-	return r, nil
+	return []CorpSigningProgressDTO{{
+		CorpName:        cs.Corp.Name.CorpName(),
+		Date:            cs.Date,
+		ApprovalStatus:  domain.InferApprovalStatus(cs.ApprovalStatus, cs.Admin.IsEmpty()),
+		RejectionReason: cs.RejectionReason,
+	}}, nil
 }
 
 func (s *corpSigningService) notifyRejectionToApplicant(cs *domain.CorpSigning, reason string) {

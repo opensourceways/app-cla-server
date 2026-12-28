@@ -2,7 +2,6 @@ package repositoryimpl
 
 import (
 	"regexp"
-	"sort"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -551,44 +550,6 @@ func (impl *corpSigning) FindByEmail(linkId string, email dp.EmailAddr) (cs doma
 	}
 
 	return do.toCorpSigning(), true, nil
-}
-
-// FindProgressByEmail returns all corp signing applications submitted from
-// the given email, across all community links. It projects only the minimal
-// fields needed by the public progress query (corp name, date, link id,
-// approval status, rejection reason and admin for status inference).
-func (impl *corpSigning) FindProgressByEmail(linkId string, email dp.EmailAddr) ([]repository.CorpSigningSummary, error) {
-	filter := bson.M{
-		fieldLinkId:                      linkId,
-		childField(fieldRep, fieldEmail): email.EmailAddr(),
-	}
-
-	project := bson.M{
-		fieldDate:            1,
-		fieldCorp:            1,
-		fieldLinkId:          1,
-		fieldApprovalStatus:  1,
-		fieldRejectionReason: 1,
-		fieldAdmin:           1,
-	}
-
-	var dos []corpSigningDO
-
-	if err := impl.dao.GetDocs(filter, project, &dos); err != nil {
-		return nil, err
-	}
-
-	// newest applications first, so the response order is stable
-	sort.Slice(dos, func(i, j int) bool {
-		return dos[i].Date > dos[j].Date
-	})
-
-	v := make([]repository.CorpSigningSummary, len(dos))
-	for i := range dos {
-		v[i] = dos[i].toCorpSigningSummary()
-	}
-
-	return v, nil
 }
 
 func (impl *corpSigning) FindByNameAndDomain(linkId, corpName, corpDomain string, excludeId string) (bool, error) {

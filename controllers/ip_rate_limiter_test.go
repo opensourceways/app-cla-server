@@ -24,7 +24,11 @@ func (m *mockIPRateLimiter) Allow(ip string) (bool, error) {
 	return m.allowResult, m.allowErr
 }
 
-const msgErrCodeFmt = "errCode: got %q, want %q"
+const (
+	msgErrCodeFmt = "errCode: got %q, want %q"
+
+	testProgressQueryURL = "/v1/progress/a@b.com"
+)
 
 func newBaseControllerWithIP(method, url, ip string) *baseController {
 	ctx := beecontext.NewContext()
@@ -53,7 +57,7 @@ func newBaseControllerWithIP(method, url, ip string) *baseController {
 }
 
 func TestCheckIPRateLimitNilLimiter(t *testing.T) {
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "1.2.3.4")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "1.2.3.4")
 
 	fr := ctl.checkIPRateLimit(nil, "progress")
 	if fr != nil {
@@ -63,7 +67,7 @@ func TestCheckIPRateLimitNilLimiter(t *testing.T) {
 
 func TestCheckIPRateLimitAllowed(t *testing.T) {
 	mock := &mockIPRateLimiter{allowResult: true}
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "10.0.0.1")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "10.0.0.1")
 
 	fr := ctl.checkIPRateLimit(mock, "progress")
 	if fr != nil {
@@ -79,7 +83,7 @@ func TestCheckIPRateLimitAllowed(t *testing.T) {
 
 func TestCheckIPRateLimitDenied(t *testing.T) {
 	mock := &mockIPRateLimiter{allowResult: false}
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "10.0.0.2")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "10.0.0.2")
 
 	fr := ctl.checkIPRateLimit(mock, "progress")
 	if fr == nil {
@@ -95,7 +99,7 @@ func TestCheckIPRateLimitDenied(t *testing.T) {
 
 func TestCheckIPRateLimitLimiterError(t *testing.T) {
 	mock := &mockIPRateLimiter{allowErr: errors.New("redis down")}
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "10.0.0.3")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "10.0.0.3")
 
 	fr := ctl.checkIPRateLimit(mock, "progress")
 	if fr == nil {
@@ -108,7 +112,7 @@ func TestCheckIPRateLimitLimiterError(t *testing.T) {
 
 func TestCheckIPRateLimitNoIPHeader(t *testing.T) {
 	mock := &mockIPRateLimiter{allowResult: true}
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "")
 
 	fr := ctl.checkIPRateLimit(mock, "progress")
 	if fr == nil {
@@ -121,7 +125,7 @@ func TestCheckIPRateLimitNoIPHeader(t *testing.T) {
 
 func TestCheckIPRateLimitGetRequest(t *testing.T) {
 	mock := &mockIPRateLimiter{allowResult: true}
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "10.0.0.4")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "10.0.0.4")
 
 	fr := ctl.checkIPRateLimit(mock, "progress")
 	if fr != nil {
@@ -140,7 +144,7 @@ func TestCheckSceneWrappersUseSharedCore(t *testing.T) {
 
 	// progress wrapper rejects when the shared limiter denies
 	progressLimiter = &mockIPRateLimiter{allowResult: false}
-	ctl := newBaseControllerWithIP(http.MethodGet, "/v1/progress/a@b.com", "10.0.0.5")
+	ctl := newBaseControllerWithIP(http.MethodGet, testProgressQueryURL, "10.0.0.5")
 	if fr := ctl.checkProgressRateLimit(); fr == nil {
 		t.Error("progress wrapper should reject when denied")
 	}

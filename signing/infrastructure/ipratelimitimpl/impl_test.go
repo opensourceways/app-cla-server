@@ -6,6 +6,11 @@ import (
 	"time"
 )
 
+const (
+	testClientIP  = "1.2.3.4"
+	testKeyPrefix = "test:rate:"
+)
+
 type mockDao struct {
 	counts          map[string]int64
 	incrErr         error
@@ -40,10 +45,10 @@ func newTestLimiter(dao *mockDao, keyPrefix string, threshold int64) *ipRateLimi
 }
 
 func TestAllowWithinThreshold(t *testing.T) {
-	l := newTestLimiter(newMockDao(), "test:rate:", 3)
+	l := newTestLimiter(newMockDao(), testKeyPrefix, 3)
 
 	for i := 1; i <= 3; i++ {
-		allowed, err := l.Allow("1.2.3.4")
+		allowed, err := l.Allow(testClientIP)
 		if err != nil || !allowed {
 			t.Fatalf("request %d should be allowed, got allowed=%v err=%v", i, allowed, err)
 		}
@@ -51,12 +56,12 @@ func TestAllowWithinThreshold(t *testing.T) {
 }
 
 func TestAllowRejectsAboveThreshold(t *testing.T) {
-	l := newTestLimiter(newMockDao(), "test:rate:", 2)
+	l := newTestLimiter(newMockDao(), testKeyPrefix, 2)
 
-	l.Allow("1.2.3.4")
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
+	l.Allow(testClientIP)
 
-	allowed, err := l.Allow("1.2.3.4")
+	allowed, err := l.Allow(testClientIP)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -66,7 +71,7 @@ func TestAllowRejectsAboveThreshold(t *testing.T) {
 }
 
 func TestAllowCountsPerIP(t *testing.T) {
-	l := newTestLimiter(newMockDao(), "test:rate:", 1)
+	l := newTestLimiter(newMockDao(), testKeyPrefix, 1)
 
 	if allowed, _ := l.Allow("1.1.1.1"); !allowed {
 		t.Error("first request from 1.1.1.1 should be allowed")
@@ -83,7 +88,7 @@ func TestAllowUsesKeyPrefix(t *testing.T) {
 	dao := newMockDao()
 	l := newTestLimiter(dao, "pdf:rate:", 10)
 
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
 
 	if _, ok := dao.counts["pdf:rate:1.2.3.4"]; !ok {
 		t.Errorf("counter should be stored under the key prefix, got keys %v", dao.counts)
@@ -92,9 +97,9 @@ func TestAllowUsesKeyPrefix(t *testing.T) {
 
 func TestExpireSetOnFirstRequestOnly(t *testing.T) {
 	dao := newMockDao()
-	l := newTestLimiter(dao, "test:rate:", 10)
+	l := newTestLimiter(dao, testKeyPrefix, 10)
 
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
 	if dao.expireCallCount != 1 {
 		t.Errorf("Expire should be called once on first request, got %d", dao.expireCallCount)
 	}
@@ -102,7 +107,7 @@ func TestExpireSetOnFirstRequestOnly(t *testing.T) {
 		t.Errorf("expiry should be the configured window, got %v", got)
 	}
 
-	l.Allow("1.2.3.4")
+	l.Allow(testClientIP)
 	if dao.expireCallCount != 1 {
 		t.Errorf("Expire should not be called again, got %d", dao.expireCallCount)
 	}
@@ -111,16 +116,16 @@ func TestExpireSetOnFirstRequestOnly(t *testing.T) {
 func TestDaoErrorPropagates(t *testing.T) {
 	dao := newMockDao()
 	dao.incrErr = errors.New("redis down")
-	l := newTestLimiter(dao, "test:rate:", 10)
+	l := newTestLimiter(dao, testKeyPrefix, 10)
 
-	if _, err := l.Allow("1.2.3.4"); err == nil {
+	if _, err := l.Allow(testClientIP); err == nil {
 		t.Error("dao error should propagate")
 	}
 }
 
 func TestZeroConfigFallsBackToDefaults(t *testing.T) {
 	dao := newMockDao()
-	l := NewIPRateLimiter(dao, "test:rate:", &Config{}, 5, 120)
+	l := NewIPRateLimiter(dao, testKeyPrefix, &Config{}, 5, 120)
 
 	if l.threshold != 5 {
 		t.Errorf("threshold fallback: got %d, want 5", l.threshold)

@@ -19,19 +19,17 @@ import (
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/captchaimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/claconfirmtokenimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/encryptionimpl"
+	"github.com/opensourceways/app-cla-server/signing/infrastructure/ipratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/limiterimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/localclaimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/loginimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/messageimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/passwordimpl"
-	"github.com/opensourceways/app-cla-server/signing/infrastructure/pdfratelimitimpl"
-	"github.com/opensourceways/app-cla-server/signing/infrastructure/progressratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randombytesimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/randomcodeimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/repositoryimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/smtpimpl"
 	"github.com/opensourceways/app-cla-server/signing/infrastructure/symmetricencryptionimpl"
-	"github.com/opensourceways/app-cla-server/signing/infrastructure/vcratelimitimpl"
 	"github.com/opensourceways/app-cla-server/signing/watch"
 )
 
@@ -237,15 +235,15 @@ func initSigning(cfg *config.Config) error {
 	)
 
 	controllers.InitVCRateLimiter(
-		vcratelimitimpl.NewVCRateLimiter(redisdb.DAO(), &cfg.Redisdb.VCRateLimit),
+		ipratelimitimpl.NewIPRateLimiter(redisdb.DAO(), "vc:rate:", &cfg.Redisdb.VCRateLimit, 100, 60),
 	)
 
 	controllers.InitPDFRateLimiter(
-		pdfratelimitimpl.NewPDFRateLimiter(redisdb.DAO(), &cfg.Redisdb.TemplatePDFRateLimit),
+		ipratelimitimpl.NewIPRateLimiter(redisdb.DAO(), "pdf:rate:", &cfg.Redisdb.TemplatePDFRateLimit, 300, 60),
 	)
 
 	controllers.InitProgressRateLimiter(
-		progressratelimitimpl.NewProgressRateLimiter(redisdb.DAO(), &cfg.Redisdb.ProgressRateLimit),
+		ipratelimitimpl.NewIPRateLimiter(redisdb.DAO(), "progress:rate:", &cfg.Redisdb.ProgressRateLimit, 30, 60),
 	)
 
 	// watch

@@ -48,13 +48,15 @@ func TestAdapterFindProgressByEmailServiceError(t *testing.T) {
 
 func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 	svc := &mockCorpSigningService{
-		findProgressByEmailFn: func(linkId, email, code string) ([]app.CorpSigningProgressDTO, error) {
-			return []app.CorpSigningProgressDTO{
-				{
-					CorpName:        "ACME Corp",
-					Date:            "2026-01-15",
-					ApprovalStatus:  domain.ApprovalStatusRejected,
-					RejectionReason: "missing signature",
+		findProgressByEmailFn: func(linkId, email, code string) (*app.CorpSigningProgressResult, error) {
+			return &app.CorpSigningProgressResult{
+				Applications: []app.CorpSigningProgressDTO{
+					{
+						CorpName:        "ACME Corp",
+						Date:            "2026-01-15",
+						ApprovalStatus:  domain.ApprovalStatusRejected,
+						RejectionReason: "missing signature",
+					},
 				},
 			}, nil
 		},
@@ -66,28 +68,28 @@ func TestAdapterFindProgressByEmailSuccess(t *testing.T) {
 		t.Fatalf("unexpected error: %v", merr)
 	}
 
-	v, ok := r.([]app.CorpSigningProgressDTO)
+	v, ok := r.(*app.CorpSigningProgressResult)
 	if !ok {
-		t.Fatalf("result type = %T, want []app.CorpSigningProgressDTO", r)
+		t.Fatalf("result type = %T, want *app.CorpSigningProgressResult", r)
 	}
-	if len(v) != 1 {
-		t.Fatalf("result count: got %d, want 1", len(v))
+	if len(v.Applications) != 1 {
+		t.Fatalf("result count: got %d, want 1", len(v.Applications))
 	}
-	if v[0].CorpName != "ACME Corp" {
-		t.Errorf("CorpName: got %q, want ACME Corp", v[0].CorpName)
+	if v.Applications[0].CorpName != "ACME Corp" {
+		t.Errorf("CorpName: got %q, want ACME Corp", v.Applications[0].CorpName)
 	}
-	if v[0].ApprovalStatus != domain.ApprovalStatusRejected {
-		t.Errorf("ApprovalStatus: got %q, want %q", v[0].ApprovalStatus, domain.ApprovalStatusRejected)
+	if v.Applications[0].ApprovalStatus != domain.ApprovalStatusRejected {
+		t.Errorf("ApprovalStatus: got %q, want %q", v.Applications[0].ApprovalStatus, domain.ApprovalStatusRejected)
 	}
-	if v[0].RejectionReason != "missing signature" {
-		t.Errorf("RejectionReason: got %q, want missing signature", v[0].RejectionReason)
+	if v.Applications[0].RejectionReason != "missing signature" {
+		t.Errorf("RejectionReason: got %q, want missing signature", v.Applications[0].RejectionReason)
 	}
 }
 
 func TestAdapterFindProgressByEmailEmptyResult(t *testing.T) {
 	svc := &mockCorpSigningService{
-		findProgressByEmailFn: func(linkId, email, code string) ([]app.CorpSigningProgressDTO, error) {
-			return []app.CorpSigningProgressDTO{}, nil
+		findProgressByEmailFn: func(linkId, email, code string) (*app.CorpSigningProgressResult, error) {
+			return &app.CorpSigningProgressResult{}, nil
 		},
 	}
 	adapter := NewCorpSigningAdapter(svc, nil)
@@ -97,11 +99,11 @@ func TestAdapterFindProgressByEmailEmptyResult(t *testing.T) {
 		t.Fatalf("unexpected error: %v", merr)
 	}
 
-	v, ok := r.([]app.CorpSigningProgressDTO)
+	v, ok := r.(*app.CorpSigningProgressResult)
 	if !ok {
-		t.Fatalf("result type = %T, want []app.CorpSigningProgressDTO", r)
+		t.Fatalf("result type = %T, want *app.CorpSigningProgressResult", r)
 	}
-	if len(v) != 0 {
-		t.Errorf("result count: got %d, want 0", len(v))
+	if len(v.Applications) != 0 {
+		t.Errorf("result count: got %d, want 0", len(v.Applications))
 	}
 }

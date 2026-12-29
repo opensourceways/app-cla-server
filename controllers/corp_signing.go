@@ -436,7 +436,7 @@ func (ctl *CorporationSigningController) GetCorpInfo() {
 }
 
 // @Title GetProgress
-// @Description query the approval progress of corp signing applications by email in the given community (no auth required)
+// @Description query the approval progress of corp signing applications and the employee signing state by email in the given community (no auth required)
 // @Tags CorpSigning
 // @Accept json
 // @Param  link_id  path  string  true  "link id"

@@ -52,7 +52,7 @@ type CorpSigningService interface {
 	GetAutoApproval(signingId string) (bool, error)
 	UpdateAutoApproval(signingId string, enabled bool) error
 	UpdateApprovalStatus(userId, csId string, version int, status, reason string) error
-	FindProgressByEmail(linkId, email, code string) ([]CorpSigningProgressDTO, error)
+	FindProgressByEmail(linkId, email, code string) (*CorpSigningProgressResult, error)
 	SendProgressQueryCode(linkId, email string) (string, error)
 }
 
@@ -612,7 +612,7 @@ func (s *corpSigningService) SendProgressQueryCode(linkId, email string) (string
 	return s.vc.newCodeIfItCan(&cmdToCreateCodeForProgressQuery{Id: linkId, EmailAddr: e}, s.interval)
 }
 
-func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) ([]CorpSigningProgressDTO, error) {
+func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) (*CorpSigningProgressResult, error) {
 	emailAddr, err := dp.NewEmailAddr(email)
 	if err != nil {
 		return nil, err
@@ -625,6 +625,8 @@ func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) ([]
 		return nil, err
 	}
 
+	r := &CorpSigningProgressResult{}
+
 	// reuse FindByEmail: an applicant has at most one application per
 	// community (enforced by the signing flow's uniqueness filter)
 	cs, found, err := s.repo.FindByEmail(linkId, emailAddr)
@@ -632,16 +634,30 @@ func (s *corpSigningService) FindProgressByEmail(linkId, email, code string) ([]
 		return nil, err
 	}
 
-	if !found {
-		return nil, nil
+	if found {
+		r.Applications = []CorpSigningProgressDTO{{
+			CorpName:        cs.Corp.Name.CorpName(),
+			Date:            cs.Date,
+			ApprovalStatus:  domain.InferApprovalStatus(cs.ApprovalStatus, cs.Admin.IsEmpty()),
+			RejectionReason: cs.RejectionReason,
+		}}
 	}
 
-	return []CorpSigningProgressDTO{{
-		CorpName:        cs.Corp.Name.CorpName(),
-		Date:            cs.Date,
-		ApprovalStatus:  domain.InferApprovalStatus(cs.ApprovalStatus, cs.Admin.IsEmpty()),
-		RejectionReason: cs.RejectionReason,
-	}}, nil
+	// the employee signing bound to the same email, if any
+	v, err := s.repo.FindEmployeesByEmail(linkId, emailAddr)
+	if err != nil {
+		if !commonRepo.IsErrorResourceNotFound(err) {
+			return nil, err
+		}
+	} else {
+		status := EmployeeSigningStatusEnabled
+		if !v.Enabled {
+			status = EmployeeSigningStatusPending
+		}
+		r.EmployeeSigning = &EmployeeSigningProgress{Status: status}
+	}
+
+	return r, nil
 }
 
 func (s *corpSigningService) notifyRejectionToApplicant(cs *domain.CorpSigning, reason string) {

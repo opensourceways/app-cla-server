@@ -89,3 +89,23 @@ type CorpSigningProgressDTO struct {
 	ApprovalStatus  string `json:"status"`
 	RejectionReason string `json:"rejection_reason"`
 }
+
+// CorpSigningProgressResult is the payload of the progress query: the corp
+// signing applications the email has submitted, plus the state of the
+// email's employee signing in the community, if any.
+type CorpSigningProgressResult struct {
+	Applications    []CorpSigningProgressDTO `json:"applications"`
+	EmployeeSigning *EmployeeSigningProgress `json:"employee_signing"`
+}
+
+// EmployeeSigningProgress reports the approval state of the employee
+// signing bound to the queried email: pending means submitted and awaiting
+// the corp admin's activation, enabled means active.
+type EmployeeSigningProgress struct {
+	Status string `json:"status"`
+}
+
+const (
+	EmployeeSigningStatusPending = "pending"
+	EmployeeSigningStatusEnabled = "enabled"
+)

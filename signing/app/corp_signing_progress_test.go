@@ -4,8 +4,10 @@ import (
 	"errors"
 	"testing"
 
+	commonRepo "github.com/opensourceways/app-cla-server/common/domain/repository"
 	"github.com/opensourceways/app-cla-server/signing/domain"
 	"github.com/opensourceways/app-cla-server/signing/domain/dp"
+	"github.com/opensourceways/app-cla-server/signing/domain/repository"
 )
 
 type fakeCorpSigningRepoForProgress struct {
@@ -13,10 +15,20 @@ type fakeCorpSigningRepoForProgress struct {
 
 	findByEmailFn func(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error)
 
+	findEmployeesByEmailFn func(linkId string, email dp.EmailAddr) (repository.EmployeeSigningSummary, error)
+
 	findByEmailCalledWith struct {
 		linkId string
 		email  dp.EmailAddr
 	}
+}
+
+func (f *fakeCorpSigningRepoForProgress) FindEmployeesByEmail(linkId string, email dp.EmailAddr) (repository.EmployeeSigningSummary, error) {
+	if f.findEmployeesByEmailFn != nil {
+		return f.findEmployeesByEmailFn(linkId, email)
+	}
+
+	return repository.EmployeeSigningSummary{}, commonRepo.NewErrorResourceNotFound(errors.New("not found"))
 }
 
 func (f *fakeCorpSigningRepoForProgress) FindByEmail(linkId string, email dp.EmailAddr) (domain.CorpSigning, bool, error) {
@@ -72,11 +84,15 @@ func TestFindProgressByEmailMapsDTOs(t *testing.T) {
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
-	if len(r) != 1 {
-		t.Fatalf("result count: got %d, want 1", len(r))
+	if len(r.Applications) != 1 {
+		t.Fatalf("application count: got %d, want 1", len(r.Applications))
 	}
 
-	assertProgressDTO(t, &r[0], testProgressCorpName, testProgressDateOld, domain.ApprovalStatusRejected, "missing signature")
+	assertProgressDTO(t, &r.Applications[0], testProgressCorpName, testProgressDateOld, domain.ApprovalStatusRejected, "missing signature")
+
+	if r.EmployeeSigning != nil {
+		t.Errorf("employee signing should be nil when the email is not an employee, got %v", r.EmployeeSigning)
+	}
 }
 
 func TestFindProgressByEmailInfersApprovedForLegacyData(t *testing.T) {
@@ -96,12 +112,12 @@ func TestFindProgressByEmailInfersApprovedForLegacyData(t *testing.T) {
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
-	if len(r) != 1 {
-		t.Fatalf("result count: got %d, want 1", len(r))
+	if len(r.Applications) != 1 {
+		t.Fatalf("application count: got %d, want 1", len(r.Applications))
 	}
 
 	// legacy record without approval_status is inferred as approved
-	assertProgressDTO(t, &r[0], "Example Ltd", testProgressDateNew, domain.ApprovalStatusApproved, "")
+	assertProgressDTO(t, &r.Applications[0], "Example Ltd", testProgressDateNew, domain.ApprovalStatusApproved, "")
 }
 
 func TestFindProgressByEmailEmptyResult(t *testing.T) {
@@ -113,8 +129,11 @@ func TestFindProgressByEmailEmptyResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf(msgFindProgressErr, err)
 	}
-	if len(r) != 0 {
-		t.Errorf("expected empty result for no application, got %d items", len(r))
+	if len(r.Applications) != 0 {
+		t.Errorf("expected empty result for no application, got %d items", len(r.Applications))
+	}
+	if r.EmployeeSigning != nil {
+		t.Errorf("employee signing should be nil for a non-employee, got %v", r.EmployeeSigning)
 	}
 }
 
@@ -213,5 +232,52 @@ func assertProgressDTO(t *testing.T, got *CorpSigningProgressDTO, corpName, date
 	}
 	if got.RejectionReason != reason {
 		t.Errorf("RejectionReason = %q, want %q", got.RejectionReason, reason)
+	}
+}
+
+func TestFindProgressByEmailEmployeePending(t *testing.T) {
+	repo := &fakeCorpSigningRepoForProgress{
+		findEmployeesByEmailFn: func(linkId string, email dp.EmailAddr) (repository.EmployeeSigningSummary, error) {
+			return repository.EmployeeSigningSummary{Enabled: false}, nil
+		},
+	}
+
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
+
+	r, err := s.FindProgressByEmail(testProgressLinkA, testProgressApplicantEmail, "code")
+	if err != nil {
+		t.Fatalf(msgFindProgressErr, err)
+	}
+
+	if r.EmployeeSigning == nil {
+		t.Fatal("employee signing should be reported")
+	}
+	if r.EmployeeSigning.Status != EmployeeSigningStatusPending {
+		t.Errorf("employee status = %q, want %q", r.EmployeeSigning.Status, EmployeeSigningStatusPending)
+	}
+	if len(r.Applications) != 0 {
+		t.Errorf("no corp applications expected, got %d", len(r.Applications))
+	}
+}
+
+func TestFindProgressByEmailEmployeeEnabled(t *testing.T) {
+	repo := &fakeCorpSigningRepoForProgress{
+		findEmployeesByEmailFn: func(linkId string, email dp.EmailAddr) (repository.EmployeeSigningSummary, error) {
+			return repository.EmployeeSigningSummary{Enabled: true}, nil
+		},
+	}
+
+	s := &corpSigningService{repo: repo, vc: verificationCodeService{&fakeVCService{}}}
+
+	r, err := s.FindProgressByEmail(testProgressLinkA, testProgressApplicantEmail, "code")
+	if err != nil {
+		t.Fatalf(msgFindProgressErr, err)
+	}
+
+	if r.EmployeeSigning == nil {
+		t.Fatal("employee signing should be reported")
+	}
+	if r.EmployeeSigning.Status != EmployeeSigningStatusEnabled {
+		t.Errorf("employee status = %q, want %q", r.EmployeeSigning.Status, EmployeeSigningStatusEnabled)
 	}
 }
